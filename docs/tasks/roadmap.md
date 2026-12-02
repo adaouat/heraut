@@ -278,7 +278,8 @@ discipline that applies to every task.
 | 103 | Agent skill review: docs for people, hook rule, flag drift test | Done — T560 |
 | 104 | hk 2 follow-ups (published Pkl builtin) | Done — T561 |
 | 105 | GitLab client v3 (`client-go` v1 → v3) | Done — T562 |
-| 106 | Dependency refresh (Go modules, pinned GitHub Actions) | In progress — T563 done, T564 open |
+| 106 | Dependency refresh (Go modules, pinned GitHub Actions) | Done — T563, T564 |
+| 107 | Grouped commands in `heraut --help` | Open — T565 |
 
 ### Open items
 
@@ -4628,7 +4629,7 @@ Done 2026-12-02, on `main` at the user's request.
   objx, `check.v1`) were left alone too.
 - **Checks.** `go test ./...` and `hk check --all` pass.
 
-#### `[ ]` T564: refresh the pinned GitHub Actions
+#### `[x]` T564: refresh the pinned GitHub Actions
 
 Several workflows pin actions to commits older than the action's latest release, and some are a
 major behind. Same major, newer commit: `actions/attest` (v4.2.2), `actions/upload-artifact` (v7.0.2),
@@ -4638,6 +4639,34 @@ jumps: `actions/checkout` v6 → v7 in `ci.yml`, `e2e.yml` and `osv-scan.yml` (`
 `jdx/mise-action` v4 → v5, `github/codeql-action/upload-sarif` v3 → v4 and `osv-scanner-action`
 v2.3.8 → v2.7.1. Read each major's changelog before the move, keep the full-SHA pins with their
 version comment, and run jactionlint (`hk check --all`) on the result.
+
+Done 2026-12-02, on `main` at the user's request.
+- **Majors read first.** checkout v7 only refuses to check out a fork's pull request under
+  `pull_request_target` or `workflow_run`, triggers heraut doesn't use. mise-action v5 installs a mise
+  release only once it is 24 hours old (`minimum_release_age`), which suits CI. codeql-action v4 keeps
+  `upload-sarif`'s `sarif_file` input, and osv-scanner-action v2.7.1 keeps `scan-args`. No input
+  changed in any workflow.
+- **Change.** Every pin is a full SHA with its exact version as the comment (`# v7.0.1`, not `# v7`),
+  so the comment says which release the SHA is. checkout and mise-action now match the pins in forge
+  v0.20.3's `go-ci.yml`.
+- **Checks.** `hk check --all` (jactionlint 2.3) and jactionlint 2.7 pass. The workflows themselves
+  run on the next push, the release and docker jobs on the next release.
+
+### Phase 107 — Grouped commands in `heraut --help`
+
+#### `[ ]` T565: group the root commands in the help and the reference
+
+`heraut --help` lists its 11 commands alphabetically under one `COMMANDS` heading, with `completion`
+and `help` mixed in. fang (v2.0.1) renders cobra command groups as their own sections, so group them
+in the order a user needs them: **Release** (`release`, `changelog`, `notes`, `version`), **Commits**
+(`commit`), **Setup** (`init`, `check`, `skill`) and **More** (`whatsnew`, `completion`, `help`).
+fang always lists ungrouped commands first, so every root command gets a group, and `help` and
+`completion` get theirs through `SetHelpCommandGroupID` and `SetCompletionCommandGroupID`. A test
+fails when a visible root command has no group or names one that doesn't exist (cobra panics on
+the latter at run time). Group the subcommand list of `docs/reference/commands/heraut.md` the same
+way (`internal/cmd/reference.go`, `mise run docs:gen`) and describe the groups in Spec 03. The help
+layout is outside ADR-0080's stable surface, so this is a minor change. Confirm the group names
+with the user before starting.
 
 ---
 
