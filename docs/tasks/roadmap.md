@@ -276,10 +276,13 @@ discipline that applies to every task.
 | 94–101 | v1.0 readiness: every finding of the 2026-11-07 pre-v1 review, then the cut | Done — T492–T556, cut as v1.0.1 on 2026-11-09, see `v1-readiness-roadmap.md` |
 | 102 | Commit rules that know about breaking changes (`is_breaking` filter, `refuse`, named tickets, `except_*` filters) | Done — T557–T559 |
 | 103 | Agent skill review: docs for people, hook rule, flag drift test | Done — T560 |
+| 104 | hk 2 follow-ups (published Pkl builtin) | Open — T561 |
 
 ### Open items
 
-The last unchecked item of this file was the
+- T561 (Phase 104): build the published Pkl builtin against hk 2.
+
+Before T561, the last unchecked item of this file was the
 last sub-checkbox of Phase 10's closing checkpoint, `v1.0.0 cut …`. It was ticked on 2026-11-09 (T555):
 
 #### ✦ `[x]` CHECKPOINT K — Beta polish complete, ready for v1.0.0
@@ -4557,6 +4560,19 @@ Done 2026-11-16.
   guards against drift: every `--flag` the skill names (outside `git` commands) must be declared
   by some command; a mutation (`--no-hookz`) fails it.
 - **Docs.** Spec 03 § `heraut skill` and the "AI agents" guide.
+
+### Phase 104 — hk 2 follow-ups
+
+#### `[ ]` T561: build the published Pkl builtin against hk 2
+
+heraut's own hooks moved to hk 2.15 (`.config/hk.pkl`), but the `commit_verify` step it publishes for
+other projects (`pkl/Builtins.pkl`) still builds its `Config.Step` from hk 1.46's `Config.pkl`
+(`pkl/PklProject`, `pkl/PklProject.deps.json`). The step must be a typed `Step` of the consumer's
+own hk `Config.pkl` (see ADR-0029), so a project on hk 2 that imports it may get a type mismatch.
+Move the dependency to hk 2, regenerate the lockfile, and check that a hk 2 config amending
+`Config.pkl` accepts the step and that `pkl project package` still builds it. Decide whether hk 1
+users still need a package and what to call the change in the release notes (consumers may have to
+upgrade hk). Update ADR-0029 if the supported hk range changes.
 ---
 
 ## Risks and mitigations
