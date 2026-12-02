@@ -38,14 +38,14 @@ jobs:
       # build bakes it into main.Version, the cask URL and the Docker build-arg.
       - name: Release setup
         id: setup
-        uses: adaouat/forge/.github/actions/release-setup@c9b1bf532f19b3c5edadad07e28944ecebb81f90 # v0.20.2
+        uses: adaouat/forge/.github/actions/release-setup@7be7d6a0d16050008ba50b617ea1d92d4c7d5757 # v0.20.3
         with:
           gpg-private-key: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           version: ${{ inputs.version }}
 
       - name: Release build
-        uses: adaouat/forge/.github/actions/release-build@c9b1bf532f19b3c5edadad07e28944ecebb81f90 # v0.20.2
+        uses: adaouat/forge/.github/actions/release-build@7be7d6a0d16050008ba50b617ea1d92d4c7d5757 # v0.20.3
         with:
           app: heraut
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -72,7 +72,7 @@ jobs:
           fi
 
       - name: Release publish
-        uses: adaouat/forge/.github/actions/release-publish@c9b1bf532f19b3c5edadad07e28944ecebb81f90 # v0.20.2
+        uses: adaouat/forge/.github/actions/release-publish@7be7d6a0d16050008ba50b617ea1d92d4c7d5757 # v0.20.3
         with:
           app: heraut
           github-token: ${{ secrets.GITHUB_TOKEN }}
