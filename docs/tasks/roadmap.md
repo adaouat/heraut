@@ -280,6 +280,7 @@ discipline that applies to every task.
 | 105 | GitLab client v3 (`client-go` v1 → v3) | Done — T562 |
 | 106 | Dependency refresh (Go modules, pinned GitHub Actions) | Done — T563, T564 |
 | 107 | Grouped commands in `heraut --help` | Done — T565 |
+| 108 | SemVer property tests (fuzzing) | Done — T566 |
 
 ### Open items
 
@@ -4680,6 +4681,33 @@ Done 2026-12-02, on `main` at the user's request.
 - **Reference.** `reference.go` groups only where a command declares groups, so pages without them
   are unchanged; only `heraut.md` and the index `README.md` were regenerated.
 - **Docs.** Spec 03 § Command groups. No user page quotes the root help.
+
+### Phase 108 — SemVer property tests
+
+#### `[x]` T566: fuzz the SemVer parser, comparator and bump
+
+A comparison on 2026-12-02 (scratchpad harness: semver.org's valid and invalid lists, the §11 chain,
+and 1,000,000 random strings) found heraut's `Parse` and `Compare` in full agreement with
+blang/semver v4 and Masterminds/semver v3 (strict). hashicorp/go-version accepts non-SemVer such as
+`1.2` and `v1.2.3`, and blang's increments keep the pre-release label (`1.2.3-rc.1` → `1.2.4-rc.1`),
+so heraut keeps its own code. Add property-based fuzz tests that need no library.
+
+Done 2026-12-02, on `main` at the user's request (option 2: properties, no new dependency).
+- **Tests.** `version_fuzz_test.go`, heraut's first fuzz tests: `FuzzParse` (an accepted version prints
+  back as the same text and parses back to itself), `FuzzCompare` (antisymmetric, transitive, equal
+  exactly when core and pre-release match, a pre-release below its release) and `FuzzBumpVersion` (the
+  result is a plain release above the input, lower parts reset; unchanged for `BumpNone`). Seeds are
+  semver.org's lists plus heraut's edge cases; `go test` runs only the seeds, and
+  `go test -fuzz=FuzzX ./internal/versioning/semver` explores. Each ran 30 s locally (2–3 M inputs).
+- **Bug found.** `BumpVersion` counted in `int` while `Parse` reads `uint64`, so bumping a part at
+  `9223372036854775807` wrapped it to a negative number. It now counts in `uint64` and returns
+  `ErrInvalidVersion` for a part already at the `uint64` maximum (`TestBumpVersion_LargestNumbers`, and
+  the `maxint` corpus entry in `testdata/fuzz/FuzzBumpVersion`). Not reachable with real tags, so a
+  `fix` with no release-note weight.
+- **Mutation check.** Breaking numeric-vs-alphanumeric precedence or release-above-pre-release fails
+  the fuzz tests; making the order consistent but wrong (fewer identifiers first, numbers compared as
+  text) passes them, as properties can't see it, and fails the existing `TestCompare_SpecChain` and
+  `TestCompare_Cases`. A no-op control survived everything.
 
 ---
 
