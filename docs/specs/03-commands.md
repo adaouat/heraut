@@ -552,7 +552,7 @@ resolved URL) found anywhere in the message, using the same matching
 [`heraut commit tickets`](#heraut-commit-tickets) applies. A skipped merge/fixup commit
 prints nothing, same as before this recap existed.
 
-heraut's own `.config/hk/config.pkl` `commit-msg` hook runs this command via
+heraut's own `.config/hk.pkl` `commit-msg` hook runs this command via
 `go run ./cmd/heraut commit verify --file {{ commit_msg_file }}` instead of `cog verify`.
 
 ## `heraut commit check`

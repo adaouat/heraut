@@ -178,12 +178,12 @@ read-only token (`permissions: contents: read`, the reusable workflow included):
 2. **`build`** — `go build ./cmd/heraut/`. (`goreleaser check` runs inside forge's
    `go-ci.yml`, in the `ci` job.)
 3. **`hk`** — `hk check --all --check --skip-step golangci_lint`: every other linter
-   configured in `.config/hk/config.pkl` (hadolint, actionlint, yamlfmt, typos, pkl, go
+   configured in `.config/hk.pkl` (hadolint, actionlint, yamlfmt, typos, pkl, go
    fmt, …) against the full tree, not just staged files. `golangci_lint` is skipped here
    since the `ci` job already ran it.
 
 A failing job blocks merge. Branch protection on `main` requires all three. Go linters are
-configured in `.golangci.yml`; everything else in `.config/hk/config.pkl`.
+configured in `.golangci.yml`; everything else in `.config/hk.pkl`.
 
 `.github/workflows/release.yml` triggers only on `workflow_dispatch` — there is no `v*`
 tag push trigger; cutting a release is a manually-invoked action, not a reaction to a

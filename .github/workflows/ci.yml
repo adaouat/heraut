@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older runs; runs on main all complete. "-caller" keeps
+# this group apart from the reusable forge workflow's, which sees the same github.workflow.
+concurrency:
+  group: ${{ github.workflow }}-caller-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Lint + test come from forge's shared reusable workflow (ADR-0006).
   ci:
@@ -18,26 +24,31 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Setup Mise
         uses: jdx/mise-action@1648a7812b9aeae629881980618f079932869151 # v4
       - name: Build
         run: go build ./cmd/heraut/
 
   # The reusable `ci` job only runs golangci-lint, but all linting is configured in hk
-  # (.config/hk/config.pkl) — hadolint, actionlint, yamlfmt, typos, pkl, go fmt, … — and the
+  # (.config/hk.pkl) — hadolint, jactionlint, yamlfmt, typos, pkl, go fmt, … — and the
   # local pre-commit hook only sees staged files, so those never reach CI. Run the full hk
   # set here (check mode, all files; --skip-step golangci_lint avoids re-running it). hk's
-  # per-step file selection scopes each linter (hadolint → Dockerfile*, actionlint → workflows).
+  # per-step file selection scopes each linter (hadolint → Dockerfile*, jactionlint → workflows).
   hk:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
       - name: Setup Mise
         uses: jdx/mise-action@1648a7812b9aeae629881980618f079932869151 # v4
       - name: hk check

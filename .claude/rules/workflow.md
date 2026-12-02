@@ -103,7 +103,7 @@ resolve, anywhere in the living docs, and on a user page linking the specs or AD
 
 ## Git hooks (hk)
 
-Hooks live in `.config/hk/config.pkl`. They run on every commit:
+Hooks live in `.config/hk.pkl`. They run on every commit:
 
 - **pre-commit**: linters against staged files
 - **commit-msg** (`heraut-commit-lint` step): validates conventional commit format via
@@ -125,7 +125,7 @@ hk fix -S <linter> # target one linter (e.g. hk fix -S golangci_lint, hk fix -S 
 ```
 
 Do **not** invoke the underlying tool (`gofmt`, `yamlfmt`, etc.) directly — `hk fix`
-applies the project's configured file selection and flags from `.config/hk/config.pkl`.
+applies the project's configured file selection and flags from `.config/hk.pkl`.
 
 ## Plans
 

@@ -1,5 +1,6 @@
-amends "package://github.com/jdx/hk/releases/download/v1.46.0/hk@1.46.0#/Config.pkl"
-import "package://github.com/jdx/hk/releases/download/v1.46.0/hk@1.46.0#/Builtins.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
 
 exclude = List(".idea/**")
 
@@ -26,7 +27,7 @@ local codeLinters = new Mapping<String, Step> {
   }
   ["go_fmt"] = Builtins.go_fmt
   ["golangci_lint"] = Builtins.golangci_lint
-  ["actionlint"] = Builtins.actionlint
+  ["jactionlint"] = Builtins.jactionlint
   ["hadolint"] = Builtins.hadolint
   ["gomod_tidy"] = Builtins.gomod_tidy
   // Relative links and anchors in the documentation resolve, and user pages don't link the specs
@@ -80,7 +81,7 @@ hooks {
 
   // Pre‑commit runs all code linters.
   ["pre-commit"] {
-    fix = false
+    fix = true
     stash = "git" // stash unstaged changes while fixing
     steps = codeLinters
   }

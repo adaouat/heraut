@@ -155,7 +155,7 @@ mise run run -- <args>    # run the CLI in dev mode (e.g. mise run run -- releas
 ```
 
 For targeted lint fixes: `hk fix -S <linter>` (e.g. `hk fix -S golangci_lint`,
-`hk fix -S yamlfmt`) — note the underscore in `golangci_lint`, the actual `.config/hk/config.pkl`
+`hk fix -S yamlfmt`) — note the underscore in `golangci_lint`, the actual `.config/hk.pkl`
 step id; a hyphenated `golangci-lint` matches no step.
 
 Go and golangci-lint are installed via mise (see `.config/mise/config.toml`). goreleaser is not:

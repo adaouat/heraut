@@ -1,23 +1,16 @@
-[settings]
-# Enable mise hooks
-experimental = true
-
 [tools]
-actionlint = "latest"
 go = "1.27.4"
 "go:golang.org/x/tools/gopls" = "latest"
 "go:golang.org/x/vuln/cmd/govulncheck" = "latest"
-golangci-lint = "2.14"
+golangci-lint = "2.15"
 hadolint = "latest"
-hk = "1.46"
+hk = "2"
+jactionlint = "latest"
 pkl = "latest"
 syft = "latest"
 tombi = "latest"
 typos = "latest"
 yamlfmt = "latest"
-
-[env]
-HK_FILE = "{{ config_root }}/.config/hk/config.pkl"
 
 # Be careful, shell aliases are only available in your shell, not in tasks or hk
 [shell_alias]
