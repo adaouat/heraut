@@ -39,3 +39,40 @@ func TestBumpVersion_AcceptsZeroParts(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "0.0.1", got)
 }
+
+// BumpVersion counts as far as Parse reads (uint64) and refuses to bump a part already at the top,
+// rather than wrapping it to a negative number.
+func TestBumpVersion_LargestNumbers(t *testing.T) {
+	const maxInt, maxUint = "9223372036854775807", "18446744073709551615"
+	tests := []struct {
+		name    string
+		current string
+		bump    versioning.BumpType
+		want    string
+	}{
+		{"major past int", maxInt + ".0.0", versioning.BumpMajor, "9223372036854775808.0.0"},
+		{"minor past int", "1." + maxInt + ".0", versioning.BumpMinor, "1.9223372036854775808.0"},
+		{"patch past int", "1.2." + maxInt, versioning.BumpPatch, "1.2.9223372036854775808"},
+		{"major resets a top minor", "1." + maxUint + "." + maxUint, versioning.BumpMajor, "2.0.0"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := semver.BumpVersion(tc.current, tc.bump)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
+
+	for _, tc := range []struct {
+		current string
+		bump    versioning.BumpType
+	}{
+		{maxUint + ".0.0", versioning.BumpMajor},
+		{"1." + maxUint + ".0", versioning.BumpMinor},
+		{"1.2." + maxUint, versioning.BumpPatch},
+	} {
+		_, err := semver.BumpVersion(tc.current, tc.bump)
+		require.Error(t, err, tc.current)
+		assert.ErrorIs(t, err, semver.ErrInvalidVersion, tc.current)
+	}
+}

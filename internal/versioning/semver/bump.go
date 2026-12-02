@@ -2,6 +2,7 @@ package semver
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -136,27 +137,36 @@ func BumpVersion(current string, bump versioning.BumpType) (string, error) {
 
 	switch bump {
 	case versioning.BumpMajor:
+		if major == math.MaxUint64 {
+			return "", fmt.Errorf("cannot bump the major of %q: it is the largest number: %w", current, ErrInvalidVersion)
+		}
 		major++
 		minor = 0
 		patch = 0
 	case versioning.BumpMinor:
+		if minor == math.MaxUint64 {
+			return "", fmt.Errorf("cannot bump the minor of %q: it is the largest number: %w", current, ErrInvalidVersion)
+		}
 		minor++
 		patch = 0
 	case versioning.BumpNone:
 		// no-op: the resolver decides whether an unchanged version is an error.
 	default:
+		if patch == math.MaxUint64 {
+			return "", fmt.Errorf("cannot bump the patch of %q: it is the largest number: %w", current, ErrInvalidVersion)
+		}
 		patch++
 	}
 	return fmt.Sprintf("%d.%d.%d", major, minor, patch), nil
 }
 
 // plainNumber parses one MAJOR, MINOR or PATCH part: digits only, no leading zero, no sign
-// (SemVer §2), which strconv.Atoi alone would accept.
-func plainNumber(s string) (int, error) {
+// (SemVer §2), which strconv alone would accept. It reads up to uint64, as Parse does.
+func plainNumber(s string) (uint64, error) {
 	if !isNumericIdentifier(s) {
 		return 0, fmt.Errorf("%q is not a number without leading zeros: %w", s, ErrInvalidVersion)
 	}
-	n, err := strconv.Atoi(s)
+	n, err := strconv.ParseUint(s, 10, 64)
 	if err != nil {
 		return 0, fmt.Errorf("%w: %w", err, ErrInvalidVersion)
 	}
