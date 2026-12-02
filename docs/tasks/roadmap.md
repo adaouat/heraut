@@ -276,13 +276,11 @@ discipline that applies to every task.
 | 94–101 | v1.0 readiness: every finding of the 2026-11-07 pre-v1 review, then the cut | Done — T492–T556, cut as v1.0.1 on 2026-11-09, see `v1-readiness-roadmap.md` |
 | 102 | Commit rules that know about breaking changes (`is_breaking` filter, `refuse`, named tickets, `except_*` filters) | Done — T557–T559 |
 | 103 | Agent skill review: docs for people, hook rule, flag drift test | Done — T560 |
-| 104 | hk 2 follow-ups (published Pkl builtin) | Open — T561 |
+| 104 | hk 2 follow-ups (published Pkl builtin) | Done — T561 |
 
 ### Open items
 
-- T561 (Phase 104): build the published Pkl builtin against hk 2.
-
-Before T561, the last unchecked item of this file was the
+The last unchecked item of this file was the
 last sub-checkbox of Phase 10's closing checkpoint, `v1.0.0 cut …`. It was ticked on 2026-11-09 (T555):
 
 #### ✦ `[x]` CHECKPOINT K — Beta polish complete, ready for v1.0.0
@@ -4563,7 +4561,7 @@ Done 2026-11-16.
 
 ### Phase 104 — hk 2 follow-ups
 
-#### `[ ]` T561: build the published Pkl builtin against hk 2
+#### `[x]` T561: build the published Pkl builtin against hk 2
 
 heraut's own hooks moved to hk 2.15 (`.config/hk.pkl`), but the `commit_verify` step it publishes for
 other projects (`pkl/Builtins.pkl`) still builds its `Config.Step` from hk 1.46's `Config.pkl`
@@ -4573,6 +4571,21 @@ Move the dependency to hk 2, regenerate the lockfile, and check that a hk 2 conf
 `Config.pkl` accepts the step and that `pkl project package` still builds it. Decide whether hk 1
 users still need a package and what to call the change in the release notes (consumers may have to
 upgrade hk). Update ADR-0029 if the supported hk range changes.
+
+Done 2026-12-02.
+- **Reproduced first.** A consumer config amending hk 2.15's `Config.pkl` rejected `commit_verify`
+  (`Expected value of type 'Step | Group', but got type 'hk.Config#Step'`).
+- **Decision (user).** hk 2 only, as a minor change: no parallel hk 1 module. No repository imports
+  the package (`forge` is on hk 2 with the step inline; `bifrost` and `hermes` are on hk 1 without
+  it), and packages up to heraut 1.1.0 stay built for hk 1. ADR-0029's addendum says the package
+  follows hk's current major; ADR-0080's addendum puts it outside the stable surface, so the move
+  is `fix(pkl)`, not a major release. The release notes of the next release say it needs hk 2.
+- **Change.** `pkl/PklProject` depends on hk 2.15.0; `PklProject.deps.json` re-resolved.
+- **Test first.** `TestPklBuiltinFitsHerautsOwnHk` builds a consumer project in `t.TempDir()` that
+  amends the hk version read from heraut's own `.config/hk.pkl` and uses `commit_verify` as a
+  `commit-msg` step; it failed with the error above and passes after the move. It also fails the
+  next time heraut bumps its own hk major without moving the package. Like
+  `TestPklBuiltinPackages`, it skips without `pkl` and fetches the hk package on a cold cache.
 ---
 
 ## Risks and mitigations

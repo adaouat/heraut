@@ -2,7 +2,7 @@ amends "pkl:Project"
 
 dependencies {
   ["hk"] {
-    uri = "package://github.com/jdx/hk/releases/download/v1.46.0/hk@1.46.0"
+    uri = "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0"
   }
 }
 

@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "resolvedDependencies": {
-    "package://github.com/jdx/hk/releases/download/v1.46.0/hk@1": {
+    "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2": {
       "type": "remote",
-      "uri": "projectpackage://github.com/jdx/hk/releases/download/v1.46.0/hk@1.46.0",
+      "uri": "projectpackage://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0",
       "checksums": {
-        "sha256": "99a108b5921ee52324b3070ea8dc941e1a3ecbd37d1697dd57a06958cd0ba5ba"
+        "sha256": "f8d4ea380010ed8ad0f245c776f5b78a06c27c4b5db59e54682e0fa491369529"
       }
     }
   }
