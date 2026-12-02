@@ -128,6 +128,10 @@ jobs:
 
       - name: Build and push by digest
         id: build
+        # The cache keeps release builds fast (each platform otherwise recompiles heraut from
+        # scratch). Only this workflow writes its docker-* scopes, from a manual dispatch; a
+        # pull request's cache is scoped to its own ref and never read here.
+        # jactionlint ignore=cache-poisoning
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7
         with:
           context: .
@@ -137,6 +141,8 @@ jobs:
           outputs: type=image,name=ghcr.io/adaouat/heraut,push-by-digest=true,name-canonical=true,push=true
           build-args: |
             HERAUT_VERSION=${{ needs.release.outputs.tag }}
+          cache-from: type=gha,scope=docker-${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,mode=max,scope=docker-${{ env.PLATFORM_PAIR }}
 
       - name: Export digest
         run: |
