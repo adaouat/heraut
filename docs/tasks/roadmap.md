@@ -277,6 +277,7 @@ discipline that applies to every task.
 | 102 | Commit rules that know about breaking changes (`is_breaking` filter, `refuse`, named tickets, `except_*` filters) | Done — T557–T559 |
 | 103 | Agent skill review: docs for people, hook rule, flag drift test | Done — T560 |
 | 104 | hk 2 follow-ups (published Pkl builtin) | Done — T561 |
+| 105 | GitLab client v3 (`client-go` v1 → v3) | Done — T562 |
 
 ### Open items
 
@@ -4586,6 +4587,27 @@ Done 2026-12-02.
   `commit-msg` step; it failed with the error above and passes after the move. It also fails the
   next time heraut bumps its own hk major without moving the package. Like
   `TestPklBuiltinPackages`, it skips without `pkl` and fetches the hk package on a cold cache.
+### Phase 105 — GitLab client v3
+
+#### `[x]` T562: move the GitLab publish driver to client-go v3
+
+`internal/platforms/gitlab` uses `gitlab.com/gitlab-org/api/client-go` v1.46.0; the current major is
+v3 (v2.64.0 was v2's last release, and v2.0.0 cannot be fetched as a `/v2` module). A spike built
+the driver against v2.64.0 and v3.59.0 unchanged, with its tests passing, so the move goes straight
+to v3. Check it against the real GitLab API with Lane B.
+
+Done 2026-12-02, on `main` at the user's request.
+- **No v2 stop.** client-go's changelog only says "Release 2.0" and "Release 3.0"; building the driver
+  against each showed that no break reaches the API heraut uses (releases, release links, generic
+  packages, current user, token lookup, job client, client options and retries). v3 needs Go 1.26.
+- **Change.** Import `client-go/v3` v3.59.0; `go mod tidy` also bumped `x/oauth2`, `x/time` and
+  `yaml/v3` (indirect). v3 deprecates `gl.Ptr` for Go's `new(expr)` (`//go:fix inline`), which govet's
+  `inline` check reported, so the seven calls in `client.go` now use `new(...)`.
+- **Checks.** The existing contract tests (request bodies, `link_type`, the 5xx retry tests) pass
+  unchanged, as do `go test ./...` and `hk check --all`. Lane B ran against the four sandboxes: all 11
+  scenarios passed on GitHub and GitLab, B6 (GitLab source published to both) and B9 included, and
+  the sweep found nothing left over.
+
 ---
 
 ## Risks and mitigations

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	gl "gitlab.com/gitlab-org/api/client-go"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/adaouat/heraut/internal/config"
 	"github.com/adaouat/heraut/internal/platforms"
@@ -104,17 +104,17 @@ func (c *Client) CreateRelease(ctx context.Context, project, tag, notes string, 
 			return fmt.Errorf("building package URL for %s: %w", name, err)
 		}
 		links = append(links, &gl.ReleaseAssetLinkOptions{
-			Name:            gl.Ptr(name),
-			URL:             gl.Ptr(c.api.BaseURL().String() + path),
-			DirectAssetPath: gl.Ptr("/" + name),
-			LinkType:        gl.Ptr(gl.PackageLinkType),
+			Name:            new(name),
+			URL:             new(c.api.BaseURL().String() + path),
+			DirectAssetPath: new("/" + name),
+			LinkType:        new(gl.PackageLinkType),
 		})
 	}
 
 	opts := &gl.CreateReleaseOptions{
-		Name:        gl.Ptr(tag),
-		TagName:     gl.Ptr(tag),
-		Description: gl.Ptr(notes),
+		Name:        new(tag),
+		TagName:     new(tag),
+		Description: new(notes),
 	}
 	if len(links) > 0 {
 		opts.Assets = &gl.ReleaseAssetsOptions{Links: links}

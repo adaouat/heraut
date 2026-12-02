@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	gl "gitlab.com/gitlab-org/api/client-go"
+	gl "gitlab.com/gitlab-org/api/client-go/v3"
 
 	"github.com/adaouat/heraut/internal/platforms"
 	"github.com/stretchr/testify/assert"
