@@ -278,6 +278,7 @@ discipline that applies to every task.
 | 103 | Agent skill review: docs for people, hook rule, flag drift test | Done — T560 |
 | 104 | hk 2 follow-ups (published Pkl builtin) | Done — T561 |
 | 105 | GitLab client v3 (`client-go` v1 → v3) | Done — T562 |
+| 106 | Dependency refresh (Go modules, pinned GitHub Actions) | In progress — T563 done, T564 open |
 
 ### Open items
 
@@ -4607,6 +4608,36 @@ Done 2026-12-02, on `main` at the user's request.
   unchanged, as do `go test ./...` and `hk check --all`. Lane B ran against the four sandboxes: all 11
   scenarios passed on GitHub and GitLab, B6 (GitLab source published to both) and B9 included, and
   the sweep found nothing left over.
+
+### Phase 106 — Dependency refresh
+
+#### `[x]` T563: bump outdated Go modules
+
+On 2026-12-02 `go list -m -u all` showed five direct modules behind (lipgloss, pflag, jsonschema,
+goldmark, `x/text`) and about 35 indirect ones. Bump the direct ones, keep `go.mod` free of indirect
+pins heraut doesn't need, and run the full suite.
+
+Done 2026-12-02, on `main` at the user's request.
+- **Forge first.** The user's forge v0.20.3 bump (47fc6cb6) had already brought lipgloss 2.1.1,
+  pflag 1.1.0, goldmark 1.8.7, `x/text` 0.44.0, bubbletea, glamour and `x/net`, so only
+  `santhosh-tekuri/jsonschema/v6` v6.0.2 → v6.0.3 was left among the direct modules.
+- **No indirect pins.** Bumping the remaining indirect modules (go-isatty, go-colorable, fatih/color,
+  regexp2, conpty, xpty, x/errors, repr, go-udiff) added eight `// indirect` lines to `go.mod` that only
+  override what huh, client-go and forge require. They were dropped: those modules move when their
+  importers release. The four that are not in the build graph at all (`compute/metadata`, go-md2man,
+  objx, `check.v1`) were left alone too.
+- **Checks.** `go test ./...` and `hk check --all` pass.
+
+#### `[ ]` T564: refresh the pinned GitHub Actions
+
+Several workflows pin actions to commits older than the action's latest release, and some are a
+major behind. Same major, newer commit: `actions/attest` (v4.2.2), `actions/upload-artifact` (v7.0.2),
+`actions/download-artifact` (v8.0.2), `docker/build-push-action` (v7.4.0), `docker/login-action`
+(v4.8.0), `docker/metadata-action` (v6.2.0), `docker/setup-buildx-action` (v4.4.1). Major or notable
+jumps: `actions/checkout` v6 → v7 in `ci.yml`, `e2e.yml` and `osv-scan.yml` (`release.yml` is on v7),
+`jdx/mise-action` v4 → v5, `github/codeql-action/upload-sarif` v3 → v4 and `osv-scanner-action`
+v2.3.8 → v2.7.1. Read each major's changelog before the move, keep the full-SHA pins with their
+version comment, and run jactionlint (`hk check --all`) on the result.
 
 ---
 
