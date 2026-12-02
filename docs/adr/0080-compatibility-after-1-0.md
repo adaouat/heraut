@@ -73,3 +73,11 @@ in a minor or patch release, with the reason in the release notes.
 - The loader needs a way to accept a deprecated key and warn; it is built with the first deprecation,
   not before (YAGNI).
 - `.claude/rules/coding.md` § Config and CONTRIBUTING.md point here.
+
+## Addendum (2026-12-02): the Pkl builtin is outside the stable surface
+
+The Pkl package heraut publishes for hk (`heraut.Builtins`, ADR-0029) is typed against one hk
+major. Moving it to a new hk major is a change of hk, not of heraut's CLI, so it is **not** part
+of the stable surface above and may change in a minor release: its release notes say which hk
+major it needs, and a project on the previous hk major keeps importing an older heraut package
+version. Removing or renaming a step of the package still follows the deprecation rule.

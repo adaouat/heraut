@@ -155,3 +155,21 @@ on the PR that breaks it, not at the next real release.
   there's nothing to check before the first release ships. A follow-up task can add a
   scheduled/manual CI job that runs `pkl eval` against the latest published package; until
   then this is a manual verification step after the first release that includes T118.
+
+## Addendum (2026-12-02): the builtin follows hk's current major
+
+`commit_verify` is a `Config.Step` of the `Config.pkl` that `pkl/PklProject` depends on, and Pkl
+treats the `Step` class of each hk major as a different type. Built against hk 1.46, the step was
+rejected by a config that amends hk 2's `Config.pkl` (`Expected value of type 'Step | Group', but
+got type 'hk.Config#Step'`), once heraut's own hooks moved to hk 2.15 (T561).
+
+The package now depends on the same hk version as heraut's own `.config/hk.pkl`, and follows it
+from now on: one package per heraut release, built for hk's current major, with no parallel
+hk 1 module. Packages already published (heraut 1.1.0 and earlier) stay built for hk 1, so a
+project still on hk 1 pins one of those. When the package moved, no repository imported it:
+`forge` is on hk 2 and writes the same step inline, `bifrost` and `hermes` are on hk 1 without it.
+
+`TestPklBuiltinFitsHerautsOwnHk` (`pkl_test.go`) evaluates a consumer config that amends the hk
+version read from `.config/hk.pkl` and uses `commit_verify` as a step, so bumping heraut's own hk
+without moving the package fails `go test ./...`. ADR-0080's addendum puts the package outside the
+CLI's stable surface.
