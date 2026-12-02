@@ -29,14 +29,25 @@ heraut release
 
 ## Subcommands
 
+### Release
+
 - [heraut changelog](heraut_changelog.md): Generate changelog (optionally commit and tag)
-- [heraut check](heraut_check.md): Run preflight validations
-- [heraut commit](heraut_commit.md): Commit message tooling
-- [heraut init](heraut_init.md): Generate .heraut.yml interactively (or with --defaults)
 - [heraut notes](heraut_notes.md): Print the release notes of a tag
 - [heraut release](heraut_release.md): Resolve next version, generate changelog, tag, and publish
-- [heraut skill](heraut_skill.md): Install or print the agent skill that teaches an AI agent to use heraut
 - [heraut version](heraut_version.md): Print version information
+
+### Commits
+
+- [heraut commit](heraut_commit.md): Commit message tooling
+
+### Setup
+
+- [heraut check](heraut_check.md): Run preflight validations
+- [heraut init](heraut_init.md): Generate .heraut.yml interactively (or with --defaults)
+- [heraut skill](heraut_skill.md): Install or print the agent skill that teaches an AI agent to use heraut
+
+### More
+
 - [heraut whatsnew](heraut_whatsnew.md): Show release notes for versions newer than the running build
 
 ## See also

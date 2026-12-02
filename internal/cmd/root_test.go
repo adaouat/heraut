@@ -48,3 +48,34 @@ func TestRootCmd_NoCliffCommand(t *testing.T) {
 		assert.NotEqual(t, "cliff", c.Name(), "heraut cliff must be removed (Phase B)")
 	}
 }
+
+// Every visible root command belongs to a declared group: fang lists ungrouped commands above all
+// groups, and cobra panics at run time on a group id it doesn't know.
+func TestRootCmd_GroupsEveryCommand(t *testing.T) {
+	root := cmd.NewRootCmd("dev")
+	root.InitDefaultHelpCmd()
+	root.InitDefaultCompletionCmd()
+
+	var titles []string
+	for _, g := range root.Groups() {
+		titles = append(titles, g.Title)
+	}
+	assert.Equal(t, []string{"Release", "Commits", "Setup", "More"}, titles, "groups in the order a user needs them")
+
+	got := map[string][]string{}
+	for _, c := range root.Commands() {
+		if c.Hidden {
+			continue
+		}
+		if !assert.True(t, root.ContainsGroup(c.GroupID), "%s: group %q is not declared", c.Name(), c.GroupID) {
+			continue
+		}
+		got[c.GroupID] = append(got[c.GroupID], c.Name())
+	}
+	assert.Equal(t, map[string][]string{
+		"release": {"changelog", "notes", "release", "version"},
+		"commits": {"commit"},
+		"setup":   {"check", "init", "skill"},
+		"more":    {"completion", "help", "whatsnew"},
+	}, got)
+}

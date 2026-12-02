@@ -19,6 +19,24 @@ e.g. `heraut init --help` used to list a `--force` that did nothing for `init`).
 | `--version` / `-v`   | —           | Print the heraut version (see § `heraut --version` below).                                                                 |
 | `--help` / `-h`      | —           | Print usage and exit.                                                                                                      |
 
+## Command groups
+
+`heraut --help` lists the root commands in four groups, in this order, so the commands a user
+reaches for first come first. Within a group they are alphabetical.
+
+| Group    | Commands                                    |
+|----------|---------------------------------------------|
+| Release  | `release`, `changelog`, `notes`, `version`  |
+| Commits  | `commit`                                    |
+| Setup    | `init`, `check`, `skill`                    |
+| More     | `whatsnew`, `completion`, `help`            |
+
+Every root command belongs to a group: the help shows ungrouped commands above all groups, and a
+command naming an unknown group stops heraut at start-up (`TestRootCmd_GroupsEveryCommand` guards
+both). The subcommands of `commit`, `check`, `version` and `skill` are not grouped. The generated
+reference (`docs/reference/commands/`) lists the root's subcommands under the same headings. The help
+layout is not part of the stable surface (ADR-0080).
+
 ## Machine-readable output
 
 Commands that support it take a local `--json` flag ([ADR-0071](../adr/0071-machine-readable-output.md)); each

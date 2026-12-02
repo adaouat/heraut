@@ -87,6 +87,35 @@ func TestWriteCommandReference_Pages(t *testing.T) {
 	assert.NotContains(t, index, "ghost")
 }
 
+// A command whose subcommands are grouped lists them under one heading per group, in the groups'
+// order, after any ungrouped ones, as --help shows them.
+func TestWriteCommandReference_Groups(t *testing.T) {
+	root := &cobra.Command{Use: "tool", Short: "Do things"}
+	root.AddGroup(&cobra.Group{ID: "work", Title: "Work"}, &cobra.Group{ID: "more", Title: "More"})
+	noop := func(*cobra.Command, []string) error { return nil }
+	run := &cobra.Command{Use: "run", Short: "Run it", GroupID: "work", RunE: noop}
+	run.AddCommand(&cobra.Command{Use: "sub", Short: "Sub it", RunE: noop})
+	root.AddCommand(
+		&cobra.Command{Use: "news", Short: "Read news", GroupID: "more", RunE: noop},
+		run,
+		&cobra.Command{Use: "build", Short: "Build it", GroupID: "work", RunE: noop},
+		&cobra.Command{Use: "loose", Short: "No group", RunE: noop},
+	)
+	dir := t.TempDir()
+	require.NoError(t, cmd.WriteCommandReference(root, dir))
+
+	assert.Contains(t, readPage(t, dir, "tool.md"), "## Subcommands\n\n"+
+		"- [tool loose](tool_loose.md): No group\n\n"+
+		"### Work\n\n- [tool build](tool_build.md): Build it\n- [tool run](tool_run.md): Run it\n\n"+
+		"### More\n\n- [tool news](tool_news.md): Read news\n")
+
+	assert.Contains(t, readPage(t, dir, "README.md"), "- [tool](tool.md): Do things\n"+
+		"  - [tool loose](tool_loose.md): No group\n\n"+
+		"## Work\n\n- [tool build](tool_build.md): Build it\n- [tool run](tool_run.md): Run it\n"+
+		"  - [tool run sub](tool_run_sub.md): Sub it\n\n"+
+		"## More\n\n- [tool news](tool_news.md): Read news\n")
+}
+
 // The committed pages match what the commands say today; `mise run docs:gen` rewrites them.
 func TestCommandReference_IsCurrent(t *testing.T) {
 	want := t.TempDir()

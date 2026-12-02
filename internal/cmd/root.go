@@ -26,14 +26,20 @@ func NewRootCmd(version string) *cobra.Command {
 	pf.String("config", "", "path to .heraut.yml (default: auto-discover)")
 	pf.Bool("verbose", false, "echo each command and emit diagnostic logs")
 
-	root.AddCommand(NewReleaseCmd(version))
-	root.AddCommand(NewChangelogCmd(version))
-	root.AddCommand(NewNotesCmd())
-	root.AddCommand(NewCheckCmd())
-	root.AddCommand(NewVersionCmd())
-	root.AddCommand(NewCommitCmd())
-	root.AddCommand(NewInitCmd(version))
-	root.AddCommand(NewSkillCmd())
+	// --help lists the commands by group, in this order; fang shows an ungrouped command above every
+	// group, so each one gets a group.
+	root.AddGroup(
+		&cobra.Group{ID: "release", Title: "Release"},
+		&cobra.Group{ID: "commits", Title: "Commits"},
+		&cobra.Group{ID: "setup", Title: "Setup"},
+		&cobra.Group{ID: "more", Title: "More"},
+	)
+	root.SetHelpCommandGroupID("more")
+	root.SetCompletionCommandGroupID("more")
+
+	addGrouped(root, "release", NewReleaseCmd(version), NewChangelogCmd(version), NewNotesCmd(), NewVersionCmd())
+	addGrouped(root, "commits", NewCommitCmd())
+	addGrouped(root, "setup", NewInitCmd(version), NewCheckCmd(), NewSkillCmd())
 	whatsNew := updatecheck.WhatsNewCommand(updatecheck.WhatsNewConfig{
 		Repo:      "adaouat/heraut",
 		Current:   version,
@@ -43,7 +49,7 @@ func NewRootCmd(version string) *cobra.Command {
 	whatsNew.Long = "Show the release notes of every heraut version newer than the one running. When GitHub can't be\n" +
 		"reached it reads a local cache, then the changelog built into the binary, so it works offline too."
 	whatsNew.Example = "  heraut whatsnew"
-	root.AddCommand(whatsNew)
+	addGrouped(root, "more", whatsNew)
 
 	// After each command, print a one-line update hint if a newer release exists
 	// (cached 24h, errors swallowed). Skipped for dev builds, via opt-out, and where heraut promises
@@ -58,6 +64,13 @@ func NewRootCmd(version string) *cobra.Command {
 	}.PostRun())
 
 	return root
+}
+
+func addGrouped(root *cobra.Command, group string, cmds ...*cobra.Command) {
+	for _, c := range cmds {
+		c.GroupID = group
+		root.AddCommand(c)
+	}
 }
 
 // withUpdateHint runs hint after a command, except on --dry-run, --offline and --json runs and on

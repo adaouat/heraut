@@ -27,7 +27,7 @@ func WriteCommandReference(root *cobra.Command, dir string) error {
 		}
 	}
 	index := filepath.Join(dir, "README.md")
-	if err := os.WriteFile(index, []byte(commandIndex(root, cmds)), 0o644); err != nil {
+	if err := os.WriteFile(index, []byte(commandIndex(root)), 0o644); err != nil {
 		return fmt.Errorf("writing %s: %w", index, err)
 	}
 	return nil
@@ -35,11 +35,48 @@ func WriteCommandReference(root *cobra.Command, dir string) error {
 
 func visibleCommands(c *cobra.Command) []*cobra.Command {
 	out := []*cobra.Command{c}
-	for _, sub := range c.Commands() {
-		if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
-			continue
-		}
+	for _, sub := range documentedSubs(c) {
 		out = append(out, visibleCommands(sub)...)
+	}
+	return out
+}
+
+func documentedSubs(c *cobra.Command) []*cobra.Command {
+	var out []*cobra.Command
+	for _, sub := range c.Commands() {
+		if !sub.Hidden && sub.Name() != "help" && sub.Name() != "completion" {
+			out = append(out, sub)
+		}
+	}
+	return out
+}
+
+// subSection is one block of a command's subcommands: the ungrouped ones (no title), then one per
+// cobra group in the order the command declares them, as fang's --help lists them.
+type subSection struct {
+	title string
+	cmds  []*cobra.Command
+}
+
+func subSections(c *cobra.Command) []subSection {
+	subs := documentedSubs(c)
+	ids := []string{""}
+	titles := map[string]string{"": ""}
+	for _, g := range c.Groups() {
+		ids = append(ids, g.ID)
+		titles[g.ID] = g.Title
+	}
+	var out []subSection
+	for _, id := range ids {
+		sec := subSection{title: titles[id]}
+		for _, sub := range subs {
+			if sub.GroupID == id {
+				sec.cmds = append(sec.cmds, sub)
+			}
+		}
+		if len(sec.cmds) > 0 {
+			out = append(out, sec)
+		}
 	}
 	return out
 }
@@ -91,14 +128,20 @@ func commandPage(c, root *cobra.Command) string {
 	writeFlagTable(&b, "Flags", c.NonInheritedFlags())
 	writeFlagTable(&b, "Global flags", c.InheritedFlags())
 
-	var subs []string
-	for _, sub := range c.Commands() {
-		if !sub.Hidden && sub.Name() != "help" && sub.Name() != "completion" {
-			subs = append(subs, "- "+commandLink(sub))
+	var sections []string
+	for _, sec := range subSections(c) {
+		lines := make([]string, len(sec.cmds))
+		for i, sub := range sec.cmds {
+			lines[i] = "- " + commandLink(sub)
 		}
+		text := strings.Join(lines, "\n")
+		if sec.title != "" {
+			text = "### " + sec.title + "\n\n" + text
+		}
+		sections = append(sections, text)
 	}
-	if len(subs) > 0 {
-		fmt.Fprintf(&b, "\n## Subcommands\n\n%s\n", strings.Join(subs, "\n"))
+	if len(sections) > 0 {
+		fmt.Fprintf(&b, "\n## Subcommands\n\n%s\n", strings.Join(sections, "\n\n"))
 	}
 
 	b.WriteString("\n## See also\n\n")
@@ -149,14 +192,30 @@ func defaultCell(f *pflag.Flag) string {
 	return "`" + f.DefValue + "`"
 }
 
-func commandIndex(root *cobra.Command, cmds []*cobra.Command) string {
+// commandIndex lists every command as a tree. The root's ungrouped subcommands nest under it; each of
+// its groups gets a heading with its commands' trees below.
+func commandIndex(root *cobra.Command) string {
 	var b strings.Builder
 	b.WriteString(referenceHeader)
 	fmt.Fprintf(&b, "# Commands\n\nEvery %s command, from the same text as `%s <command> --help`.\n\n", root.Name(), root.Name())
-	for _, c := range cmds {
-		indent := strings.Repeat("  ", len(strings.Fields(c.CommandPath()))-1)
-		fmt.Fprintf(&b, "%s- %s\n", indent, commandLink(c))
+	fmt.Fprintf(&b, "- %s\n", commandLink(root))
+	for _, sec := range subSections(root) {
+		depth := 1
+		if sec.title != "" {
+			fmt.Fprintf(&b, "\n## %s\n\n", sec.title)
+			depth = 0
+		}
+		for _, c := range sec.cmds {
+			writeTree(&b, c, depth)
+		}
 	}
 	b.WriteString("\nSee also [Exit codes](../exit-codes.md) and [Environment variables](../environment-variables.md).\n")
 	return b.String()
+}
+
+func writeTree(b *strings.Builder, c *cobra.Command, depth int) {
+	fmt.Fprintf(b, "%s- %s\n", strings.Repeat("  ", depth), commandLink(c))
+	for _, sub := range documentedSubs(c) {
+		writeTree(b, sub, depth+1)
+	}
 }

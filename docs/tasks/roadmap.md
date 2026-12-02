@@ -279,7 +279,7 @@ discipline that applies to every task.
 | 104 | hk 2 follow-ups (published Pkl builtin) | Done — T561 |
 | 105 | GitLab client v3 (`client-go` v1 → v3) | Done — T562 |
 | 106 | Dependency refresh (Go modules, pinned GitHub Actions) | Done — T563, T564 |
-| 107 | Grouped commands in `heraut --help` | Open — T565 |
+| 107 | Grouped commands in `heraut --help` | Done — T565 |
 
 ### Open items
 
@@ -4654,7 +4654,7 @@ Done 2026-12-02, on `main` at the user's request.
 
 ### Phase 107 — Grouped commands in `heraut --help`
 
-#### `[ ]` T565: group the root commands in the help and the reference
+#### `[x]` T565: group the root commands in the help and the reference
 
 `heraut --help` lists its 11 commands alphabetically under one `COMMANDS` heading, with `completion`
 and `help` mixed in. fang (v2.0.1) renders cobra command groups as their own sections, so group them
@@ -4667,6 +4667,19 @@ the latter at run time). Group the subcommand list of `docs/reference/commands/h
 way (`internal/cmd/reference.go`, `mise run docs:gen`) and describe the groups in Spec 03. The help
 layout is outside ADR-0080's stable surface, so this is a minor change. Confirm the group names
 with the user before starting.
+
+Done 2026-12-02, on `main` at the user's request.
+- **Groups (user).** As proposed: Release, Commits, Setup, More, in that order; fang upper-cases the
+  titles. `root.go` declares them, `addGrouped` sets each command's `GroupID`, and `help` and
+  `completion` go to More through cobra's group setters.
+- **Tests first.** `TestRootCmd_GroupsEveryCommand` initialises the default `help` and `completion`
+  commands, then checks the group order and every visible command's group (declared, and the
+  expected membership). `TestWriteCommandReference_Groups` checks a grouped tree's page (ungrouped
+  subcommands first, then a `###` heading per group) and index (a `##` heading per group of the
+  root). Both failed before the change.
+- **Reference.** `reference.go` groups only where a command declares groups, so pages without them
+  are unchanged; only `heraut.md` and the index `README.md` were regenerated.
+- **Docs.** Spec 03 § Command groups. No user page quotes the root help.
 
 ---
 
