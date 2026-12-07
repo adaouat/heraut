@@ -24,6 +24,9 @@ file named by `--config` / `HERAUT_FILE`). The project's `schema.json` describes
 - Use `--offline` on `release`, `changelog`, `notes` or `check` when you have no forge token; it skips PR/MR enrichment. `version next` and `version current` never call a forge and have no such flag.
 - Do not run `heraut init` or `heraut commit create` interactively. Use `heraut init --defaults`, or
   write `.heraut.yml` yourself; check a message with `heraut commit verify`, then use `git commit -m`.
+- To revert a commit, run `git revert --no-commit <commit>`, then
+  `git commit -m "revert: <reverted subject>" -m "Refs: <commit>"`. A plain `git revert` commits
+  without running the `commit-msg` hook.
 
 ## Safe order for a release
 

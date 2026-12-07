@@ -36,3 +36,14 @@ func TestContent_ForbidsSkippingHooksUnasked(t *testing.T) {
 	assert.True(t, strings.Contains(c, "`--no-hooks`"), "`--no-hooks`")
 	assert.True(t, strings.Contains(c, "`--skip-hook`"), "`--skip-hook`")
 }
+
+// git revert commits without running the commit-msg hook, so an agent reverting a commit is told
+// how to write the message itself and have it checked.
+func TestContent_RevertsThroughTheCommitMsgHook(t *testing.T) {
+	c := skill.Content()
+	_, rules, _ := strings.Cut(c, "## Rules for an agent")
+	rules, _, _ = strings.Cut(rules, "\n## ")
+
+	assert.True(t, strings.Contains(rules, "`git revert --no-commit <commit>`"), "`git revert --no-commit <commit>`")
+	assert.True(t, strings.Contains(rules, "revert: "), "a revert: message")
+}

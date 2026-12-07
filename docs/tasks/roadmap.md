@@ -281,6 +281,7 @@ discipline that applies to every task.
 | 106 | Dependency refresh (Go modules, pinned GitHub Actions) | Done — T563, T564 |
 | 107 | Grouped commands in `heraut --help` | Done — T565 |
 | 108 | SemVer property tests (fuzzing) | Done — T566 |
+| 109 | The subjects `git revert` writes (`Revert "…"`, `Reapply "…"`) | T567 done; T568 open |
 
 ### Open items
 
@@ -4708,6 +4709,41 @@ Done 2026-12-02, on `main` at the user's request (option 2: properties, no new d
   the fuzz tests; making the order consistent but wrong (fewer identifiers first, numbers compared as
   text) passes them, as properties can't see it, and fails the existing `TestCompare_SpecChain` and
   `TestCompare_Cases`. A no-op control survived everything.
+
+### Phase 109 — The subjects `git revert` writes
+
+#### `[x]` T567: read `Revert "<header>"` and `Reapply "<header>"` as conventional commits
+
+`git revert` commits without running the `commit-msg` hook, so an agent's revert in another project
+reached `heraut commit check` as `Revert "feat(config): …"` and failed it, and the changelog filed it
+under Other. Read git's subjects as conventional commits in `conventionalcommit.Parse`, so verify,
+`commit check`, the changelog grouping and the bump agree, and tell agents in the bundled skill how
+to revert through the hook.
+
+Done 2026-12-07, on `main` at the user's request (options 2 and 3 of the proposal).
+- **Parser.** `parseHeader` accepts `Revert "<header>"` as type `revert` with the reverted header as
+  description (never breaking), and `Reapply "<header>"` as the reapplied commit itself. git ≥ 2.43
+  writes `Reapply` for the revert of a revert (checked against git 2.56), and git never escapes
+  inner quotes, so the wrapped header is everything between the first and the last quote. It must
+  parse in turn, nesting included; the prefix is case-sensitive. `Reapply` was not in the
+  proposal: it is added because the same command writes it.
+- **Callers.** No change: `VerifyCommit`, `groupCommits`, `resolveBumpLevel` and the hold warning all
+  go through `Parse`. A `Revert` subject now bumps a patch instead of nothing, as `revert:` already
+  did; removing the `revert` type refuses it again.
+- **Tests first.** `TestParse_GitRevertSubjects` (+ `_Invalid`), `TestVerifyCommit_GitRevertSubject`,
+  two `TestGroupCommits_DefaultTaxonomy` rows, two `TestDetermineBump` rows and
+  `TestContent_RevertsThroughTheCommitMsgHook`, each failing before the change.
+- **Docs.** ADR-0075 second addendum; Specs 02, 03, 04 and 05; the commit-conventions guide (output
+  from the built binary) and the changelog-content page; the skill's agent rules (`git revert
+  --no-commit`, then a `revert:` commit with a `Refs:` footer).
+
+#### `[ ]` T568: drop a revert and the commit it reverts when both land in one release
+
+A feature reverted before its release still shows up twice in that release's changelog, once under
+Features and once under Revert, and the reverted `feat` still sets the bump. Pair them through
+git's `This reverts commit <sha>.` body line, or the description of a `revert:` commit, and hide
+both. Needs an ADR: it is the first time the body decides whether a commit is rendered (ADR-0075
+removed the last body heuristic). Confirm the approach with the user first.
 
 ---
 
