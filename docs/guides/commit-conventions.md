@@ -48,6 +48,23 @@ invalid conventional commit header "added search": expected "type(scope)!: descr
 
 Merge commits and `fixup!` / `squash!` commits are always accepted.
 
+`git revert` commits without running the `commit-msg` hook, and writes its own subject. heraut accepts
+that subject when the one it wraps is valid:
+
+```console
+$ heraut commit verify 'Revert "feat(search): add filters"'
+✓ commit message is valid
+  type:        revert
+  breaking:    false
+  description: feat(search): add filters
+```
+
+The revert counts as a `revert` commit: a patch release, in the Revert section of the changelog.
+Reverting that revert writes `Reapply "feat(search): add filters"`, which counts as the `feat` it
+brings back. A revert of a commit that wasn't conventional, such as `Revert "update readme"`, is still
+refused. To write the message yourself, run `git revert --no-commit <commit>`, then
+`git commit -m "revert: …"`.
+
 ## On every pull request: `heraut commit check`
 
 `heraut commit check` checks every commit in a range and lists the invalid ones, so a pull request

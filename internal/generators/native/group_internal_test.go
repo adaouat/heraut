@@ -60,6 +60,8 @@ func TestGroupCommits_DefaultTaxonomy(t *testing.T) {
 			wantOrder: 103,
 		},
 		{"revert → Revert (a built-in type)", "revert: revert feat x", "", "◀️ Revert", 9},
+		{"git revert subject → Revert", `Revert "feat: add login"`, "This reverts commit 0123abc.", "◀️ Revert", 9},
+		{"git reapply subject → the reapplied type", `Reapply "feat: add login"`, "", "🚀 Features", 0},
 		{"unknown type → Other", "wip: half-done", "", "💼 Other", 103},
 		{"non-conventional → Other", "just a plain commit message", "", "💼 Other", 103},
 	}

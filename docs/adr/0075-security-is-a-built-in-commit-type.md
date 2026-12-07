@@ -63,3 +63,28 @@ allowed type, so `heraut commit verify "revert: …"` refused the message the ch
 `revert` is now a built-in type like `security`: in the verify allow-list, rendered as `◀️ Revert`
 after Miscellaneous Tasks, bumping a patch like any type other than `feat`. The renderer's own Revert
 fallback stays for a config that removes the type.
+
+## Addendum (2026-12-07): the subjects git revert writes
+
+`git revert` commits through git's sequencer, which skips the `commit-msg` hook unless the message is
+edited. Its subject, `Revert "feat(config): add x"`, then fails `heraut commit check` on the pull
+request, and the changelog files it under Other rather than Revert. When the reverted commit was itself a
+revert, git ≥ 2.43 writes `Reapply "<subject>"`; older versions nest `Revert "Revert "<subject>""`. git
+does not escape the quotes of the subject it wraps.
+
+The parser now reads these subjects as conventional commits, so verify, `commit check`, the changelog
+and the bump agree:
+
+- `Revert "<header>"` is a `revert` commit, with the reverted header as its description. It is never
+  breaking, even when the reverted header was, and bumps a patch like `revert:`.
+- `Reapply "<header>"` is the reapplied commit itself: its type, scope and breaking flag. Reapplying
+  a feature brings the feature back.
+- The wrapped header must itself parse, nesting included, and the prefix is matched exactly as git
+  writes it. `Revert "update readme"` and `revert "feat: x"` stay invalid, so the form is no way
+  round the grammar. A `Revert` subject passes the type allow-list as `revert`, so removing that type
+  refuses it again.
+
+Rejected: skipping these subjects like merge and fixup commits. That passes the check but leaves the
+commit under Other in the changelog and outside the bump, while `revert` is a type heraut already
+documents. Out of scope: hiding a revert, and the commit it reverts, when both land in the same
+release.

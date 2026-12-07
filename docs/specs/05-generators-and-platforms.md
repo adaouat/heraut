@@ -70,7 +70,8 @@ effective `commits.types` set (the built-in defaults merged with the user's entr
 in `order`; the defaults are Features, Bug Fixes, Security, Refactor, Documentation, Performance, Styling,
 Testing and Miscellaneous Tasks. A type without a `render` label, an unconfigured type and a
 non-conventional message all join `💼 Other`; `revert` commits get `◀️ Revert` unless `revert` is a
-configured type. Commits matching `rendering.excludes`, merge commits and `fixup!`/`squash!` commits are
+configured type. A `git revert` subject is grouped as the commit it parses to (Spec 02 § `commits.types`):
+`Revert "feat: x"` under Revert, `Reapply "feat: x"` under Features. Commits matching `rendering.excludes`, merge commits and `fixup!`/`squash!` commits are
 dropped.
 
 ### User-customizable templates (ADR-0037, ADR-0048)

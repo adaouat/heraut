@@ -2,7 +2,8 @@
 // Conventional Commits 1.0.0 grammar. It validates structure only — it does not enforce a
 // type allow-list (that policy decision lives in internal/app.VerifyCommit) and it does
 // not replicate the broader commitlint-style rule catalog (casing, length limits,
-// signed-off-by, etc.) — see ADR-0027's "Explicitly still out of scope" note.
+// signed-off-by, etc.) — see ADR-0027's "Explicitly still out of scope" note. The subjects
+// git revert writes around a conventional header are accepted too (ADR-0075's second addendum).
 package conventionalcommit
 
 import (
@@ -51,16 +52,9 @@ func Parse(message string) (*Commit, error) {
 	lines := strings.Split(strings.ReplaceAll(message, "\r\n", "\n"), "\n")
 	header := lines[0]
 
-	m := headerPattern.FindStringSubmatch(header)
-	if m == nil {
+	c, ok := parseHeader(header)
+	if !ok {
 		return nil, fmt.Errorf(`invalid conventional commit header %q: expected "type(scope)!: description"`, header)
-	}
-
-	c := &Commit{
-		Type:        m[1],
-		Scope:       m[3],
-		Breaking:    m[4] == "!",
-		Description: m[5],
 	}
 
 	if len(lines) > 1 {
@@ -81,6 +75,35 @@ func Parse(message string) (*Commit, error) {
 	}
 
 	return c, nil
+}
+
+// parseHeader parses a conventional header, or one of the subjects git revert writes around one:
+// `Revert "<header>"` is a revert commit whose description is the reverted header, and
+// `Reapply "<header>"` (git ≥ 2.43, the revert of a revert) is the reapplied commit itself. git
+// does not escape the quotes of the subject it wraps, so the wrapped header is everything between
+// the first and the last quote, and must itself parse.
+func parseHeader(header string) (*Commit, bool) {
+	if m := headerPattern.FindStringSubmatch(header); m != nil {
+		return &Commit{Type: m[1], Scope: m[3], Breaking: m[4] == "!", Description: m[5]}, true
+	}
+	if inner, ok := unwrapGitSubject(header, `Revert "`); ok {
+		if _, valid := parseHeader(inner); valid {
+			return &Commit{Type: "revert", Description: inner}, true
+		}
+		return nil, false
+	}
+	if inner, ok := unwrapGitSubject(header, `Reapply "`); ok {
+		return parseHeader(inner)
+	}
+	return nil, false
+}
+
+func unwrapGitSubject(header, prefix string) (string, bool) {
+	inner, ok := strings.CutPrefix(header, prefix)
+	if !ok {
+		return "", false
+	}
+	return strings.CutSuffix(inner, `"`)
 }
 
 // IsMergeCommit reports whether message is a git-generated merge commit

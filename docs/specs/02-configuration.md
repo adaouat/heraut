@@ -790,6 +790,11 @@ rendered as `🛡️ Security`, right after Bug Fixes; `remove: true` takes it o
 `revert` is built in as well, rendered as `◀️ Revert` after Miscellaneous Tasks; with `remove: true`
 it leaves the allow-list, and existing `revert:` commits still render in that section.
 Merge and `fixup!`/`squash!` commits are always skipped by verify, unconditionally.
+The subjects `git revert` writes are read as conventional commits wherever heraut parses one (verify,
+changelog, bump): `Revert "<header>"` is a `revert` commit whose description is the reverted header,
+and `Reapply "<header>"` (git ≥ 2.43, the revert of a revert) is the reapplied commit itself. The
+wrapped header must itself be valid, nesting included; a `Revert` subject is refused once `revert`
+leaves the allow-list ([ADR-0075 § second addendum](../adr/0075-security-is-a-built-in-commit-type.md#addendum-2026-12-07-the-subjects-git-revert-writes)).
 
 ### `commits.scopes` / `commits.scopes_restricted`
 

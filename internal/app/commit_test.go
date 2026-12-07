@@ -81,6 +81,27 @@ func TestVerifyCommit_RemoveDropsDefaultType(t *testing.T) {
 	assert.Error(t, err)
 }
 
+// git revert bypasses the commit-msg hook, so its own subject reaches `commit check` as written.
+func TestVerifyCommit_GitRevertSubject(t *testing.T) {
+	summary, err := app.VerifyCommit(nil, "Revert \"feat(config): add x\"\n\nThis reverts commit 0123abc.")
+	require.NoError(t, err)
+	require.NotNil(t, summary)
+	assert.Equal(t, "revert", summary.Type)
+	assert.Equal(t, "feat(config): add x", summary.Description)
+
+	summary, err = app.VerifyCommit(nil, `Reapply "feat(config): add x"`)
+	require.NoError(t, err)
+	require.NotNil(t, summary)
+	assert.Equal(t, "feat", summary.Type)
+
+	_, err = app.VerifyCommit(nil, `Revert "update the readme"`)
+	assert.Error(t, err, "the reverted subject must be a conventional commit")
+
+	cfg := &config.Config{Commits: &config.Commits{Types: []config.TypeRule{{Name: "revert", Remove: true}}}}
+	_, err = app.VerifyCommit(cfg, `Revert "feat: add x"`)
+	assert.Error(t, err, "a git revert is a revert commit, refused once revert leaves the allow-list")
+}
+
 func TestVerifyCommit_InvalidGrammar_Errors(t *testing.T) {
 	_, err := app.VerifyCommit(nil, "not a conventional commit at all")
 	assert.Error(t, err)

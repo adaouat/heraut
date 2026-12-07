@@ -558,7 +558,10 @@ Validates grammar, then checks the parsed type against `commits.types` (or the
 default 11-type list) and, when configured, evaluates every matching
 [`commits.rules`](02-configuration.md#commitsrules) entry — unless the message is a
 git-generated merge commit or a `fixup!`/`squash!` commit, which are always skipped
-(see [Spec 02 § `commits`](02-configuration.md#commits)). A commit can trip more than
+(see [Spec 02 § `commits`](02-configuration.md#commits)). The subjects `git revert`
+writes, `Revert "<header>"` and `Reapply "<header>"`, are valid when the header they wrap is:
+`git revert` commits without running the `commit-msg` hook, so `commit check` sees them as
+written. A commit can trip more than
 one rule at once; every violation is collected into a single error instead of stopping
 at the first. An invalid message exits with the Usage code (1); an invalid
 `.heraut.yml` (if one is present) exits with the Config code (2) — same semantic

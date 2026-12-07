@@ -354,6 +354,8 @@ func TestDetermineBump(t *testing.T) {
 		{"BREAKING-CHANGE mentioned mid-sentence, not a footer → not breaking", []string{"fix: y\n\nAlso recognize the hyphenated BREAKING-CHANGE: footer as a synonym."}, nil, versioning.BumpPatch},
 		{"BREAKING CHANGE starts a wrapped body line, not its paragraph → not breaking", []string{"fix: y\n\nDiscussing isBreaking's\nBREAKING CHANGE: footer check here."}, nil, versioning.BumpPatch},
 		{"non-conventional commit, no overrides → ignored (none)", []string{"Merge branch 'main'"}, nil, versioning.BumpNone},
+		{"git revert subject → patch, even of a breaking change", []string{`Revert "feat!: drop x"`}, nil, versioning.BumpPatch},
+		{"git reapply subject → the reapplied commit's bump", []string{`Reapply "feat!: drop x"`}, nil, versioning.BumpMajor},
 
 		// T261: override-driven behavior.
 		{

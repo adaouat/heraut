@@ -42,7 +42,7 @@ Each commit goes to the section of its type:
 | `style` | 🎨 Styling |
 | `test` | 🧪 Testing |
 | `chore`, `ci` | ⚙️ Miscellaneous Tasks |
-| `revert` | ◀️ Revert |
+| `revert`, and the `Revert "…"` commits `git revert` writes | ◀️ Revert |
 | `build`, other types, messages that aren't conventional commits | 💼 Other |
 
 Some commits never appear:

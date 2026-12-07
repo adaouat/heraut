@@ -45,13 +45,14 @@ order:
    |---------------------------------------------------|------------|
    | `type!:` / `type(scope)!:` prefix (e.g. `feat!:`, `fix(api)!:`) or a `BREAKING CHANGE:` / `BREAKING-CHANGE:` footer | major |
    | Any `feat:` commit (and no breaking change)       | minor      |
-   | Any other conventional commit (`fix:`, chore/docs/refactor/style/test/ci/build/…) | patch |
+   | Any other conventional commit (`fix:`, chore/docs/refactor/style/test/ci/build/…), and a `git revert` subject `Revert "<header>"` | patch |
    | Not a conventional commit, and no override matched it | none (ignored) |
 
 The release's bump is the **highest** level contributed by any commit. If nothing
 contributes — every commit resolved to `none`, or none were conventional commits an
 override matched — the release has no bump, which is an error (see below), not a silent
-patch. The `!` must sit immediately before the colon in the subject's type/scope prefix —
+patch. `Reapply "<header>"`, the subject git writes for the revert of a revert, bumps as the
+header it wraps (Spec 02 § `commits.types`). The `!` must sit immediately before the colon in the subject's type/scope prefix —
 a bare `!:` inside the description does not trigger a major bump. `BREAKING-CHANGE:` is
 treated as a synonym of `BREAKING CHANGE:`, per Conventional Commits 1.0.0. Either form
 must begin its own paragraph to count as a footer — either the message's first line, or

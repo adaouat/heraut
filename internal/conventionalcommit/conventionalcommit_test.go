@@ -152,6 +152,82 @@ func TestParse_Invalid(t *testing.T) {
 	}
 }
 
+// git revert writes `Revert "<subject>"`, and `Reapply "<subject>"` for the revert of a revert
+// (git ≥ 2.43), without escaping the quotes of the subject it wraps.
+func TestParse_GitRevertSubjects(t *testing.T) {
+	tests := []struct {
+		name    string
+		message string
+		want    conventionalcommit.Commit
+	}{
+		{
+			name:    "revert of a scoped feat, with git's body",
+			message: "Revert \"feat(config): add x\"\n\nThis reverts commit 0123abc.",
+			want: conventionalcommit.Commit{
+				Type: "revert", Description: "feat(config): add x", Body: "This reverts commit 0123abc.",
+			},
+		},
+		{
+			name:    "revert of a breaking change is not breaking",
+			message: `Revert "feat!: drop x"`,
+			want:    conventionalcommit.Commit{Type: "revert", Description: "feat!: drop x"},
+		},
+		{
+			name:    "quotes inside the reverted subject",
+			message: `Revert "feat(x): say "hi""`,
+			want:    conventionalcommit.Commit{Type: "revert", Description: `feat(x): say "hi"`},
+		},
+		{
+			name:    "revert of a revert, before git 2.43",
+			message: `Revert "Revert "fix: y""`,
+			want:    conventionalcommit.Commit{Type: "revert", Description: `Revert "fix: y"`},
+		},
+		{
+			name:    "reapply is the reapplied commit",
+			message: `Reapply "feat(x): say "hi""`,
+			want:    conventionalcommit.Commit{Type: "feat", Scope: "x", Description: `say "hi"`},
+		},
+		{
+			name:    "reapply of a breaking change is breaking",
+			message: `Reapply "feat!: drop x"`,
+			want:    conventionalcommit.Commit{Type: "feat", Breaking: true, Description: "drop x"},
+		},
+		{
+			name:    "revert of a reapply",
+			message: `Revert "Reapply "feat: x""`,
+			want:    conventionalcommit.Commit{Type: "revert", Description: `Reapply "feat: x"`},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := conventionalcommit.Parse(tc.message)
+			require.NoError(t, err)
+			assert.Equal(t, &tc.want, got)
+		})
+	}
+}
+
+func TestParse_GitRevertSubjects_Invalid(t *testing.T) {
+	tests := []struct {
+		name    string
+		message string
+	}{
+		{"reverted subject is not conventional", `Revert "update the readme"`},
+		{"reapplied subject is not conventional", `Reapply "update the readme"`},
+		{"nested subject is not conventional", `Revert "Revert "update the readme""`},
+		{"empty reverted subject", `Revert ""`},
+		{"no closing quote", `Revert "feat: x`},
+		{"no quotes", "Revert feat: x"},
+		{"lowercase revert is not git's subject", `revert "feat: x"`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := conventionalcommit.Parse(tc.message)
+			require.Error(t, err)
+		})
+	}
+}
+
 func TestIsMergeCommit(t *testing.T) {
 	tests := []struct {
 		name    string
