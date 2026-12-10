@@ -282,6 +282,7 @@ discipline that applies to every task.
 | 107 | Grouped commands in `heraut --help` | Done — T565 |
 | 108 | SemVer property tests (fuzzing) | Done — T566 |
 | 109 | The subjects `git revert` writes (`Revert "…"`, `Reapply "…"`) | T567 done; T568 open |
+| 110 | One atomic push of the release commit and its tag | Done — T569 |
 
 ### Open items
 
@@ -4744,6 +4745,50 @@ Features and once under Revert, and the reverted `feat` still sets the bump. Pai
 git's `This reverts commit <sha>.` body line, or the description of a `revert:` commit, and hide
 both. Needs an ADR: it is the first time the body decides whether a commit is rendered (ADR-0075
 removed the last body heuristic). Confirm the approach with the user first.
+
+### Phase 110 — One atomic push of the release commit and its tag
+
+#### `[x]` T569: push the changelog commit and the tag atomically
+
+A GitHub Actions release with heraut 1.2.0 had its tag push refused (`! [remote rejected] … (failed)`,
+no reason given) one second after the branch push went through. `main` then had the release commit
+with no tag and no release, the step said only that the tag push failed, and the CI re-run made a
+second release commit on the old base, refused as non-fast-forward. Commit and tag locally, then send
+both refs in one `git push --atomic`, and say what is where when a push fails.
+
+Done 2026-12-10, on `main` (not pushed). Decisions in ADR-0083.
+- **Push.** `commitChangelog` no longer pushes; it records whether the branch has something for
+  `origin` (this run's commit, or a `HEAD` ahead of its upstream, T360). One step after "Create tag"
+  (`newPushStep`, both pipelines) calls `pushRelease`: `git push --atomic origin <branch refspec>
+  refs/tags/<tag>` when both go, a single ref without `--atomic` otherwise. Labels: "Push commit and
+  tag", "Push tag" (no changelog commit step), "Push commit" (`heraut changelog --commit`).
+- **Push options.** Equal `commit`/`tag` lists (the default) go in the atomic push; different lists
+  keep two pushes, branch first, since one push carries one set and `ci.skip` on the commit only is
+  their point. No warning: the config chose it.
+- **No atomic support.** github.com and gitlab.com advertise `atomic` and `push-options` (dry-run push
+  against the e2e sandboxes, nothing sent). For any other server, git's "does not support --atomic
+  push" falls back to the two pushes, with a line under the step.
+- **Failure (deviation from the brief).** The brief's example kept the local tag ("the commit and the
+  tag are local only"). heraut deletes its own unpushed tag instead: a local tag at `HEAD` makes a
+  second run stop with "no commits since" (exit 5), while without it the same command finishes the
+  release, locally and in CI. The message names the commit, the branch and what reached `origin`, then
+  the next command; if `git tag -d` fails it says to run it first.
+- **Hooks.** `pre_tag` still runs before the tag is created, now before anything is pushed, so a failing
+  `pre_tag` leaves the remote untouched (`TestHooks_AFailingHookAbortsWithoutRollback` updated);
+  `post_tag` runs after the push.
+- **Plan (`--json`).** Compatible (ADR-0080): `push_tag` stays the push step and gains `refs` and
+  `atomic`; `commit_changelog.push_options` keeps its meaning.
+- **Tests first.** `push_release_test.go` (refs per case, atomic fallback, failure messages, detached
+  HEAD, `commitChangelog` never pushing) and `e2e/atomic_push_test.go` (one push, refused tag leaves
+  the remote untouched and a retry releases, `heraut changelog` too, different options + retry, equal
+  options, a server without atomic, nothing to commit, no changelog, detached HEAD, dry run), with
+  harness helpers `RefuseTagPushes` (update hook), `AllowTagPushes` and `DisableAtomicPush`. The
+  tests that pinned the old order were moved to the new one, their edge cases kept.
+- **Docs.** Specs 02/03, ADR-0079 status line, the failure-recovery guide (new "Nothing reached the
+  remote" state, A and B rewritten), the hooks, skip-CI, getting-started, agents and concepts pages,
+  sample, schema descriptions, skill, `release --help`, and the regenerated reference.
+- **Not done.** Lane B (live sandboxes) was not run. Resuming a release left half-pushed by an older
+  heraut (commit on the remote, no tag) stays out of scope (ADR-0083).
 
 ---
 
