@@ -33,11 +33,11 @@ flowchart TD
     C -- no --> D{"changelog configured and<br/>not disabled for this env?"}
     D -- yes --> H2{{"hook: pre_changelog"}}
     H2 --> E["Generate changelog"]
-    E --> F["Commit changelog + push<br/>(commit skipped if byte-identical;<br/>HEAD still pushed when ahead of its upstream)"]
+    E --> F["Commit changelog, locally<br/>(skipped if byte-identical)"]
     F --> H3{{"hook: pre_tag"}}
     D -- no --> H3
     H3 --> G["Create tag"]
-    G --> I["Push tag"]
+    G --> I["Push commit and tag, in one push<br/>(the tag alone when the branch has nothing new)"]
     I --> H4{{"hook: post_tag"}}
     H4 --> J["Generate release notes<br/>(single-target runs only, upfront)"]
     J --> T
@@ -70,15 +70,18 @@ flowchart TD
     S -- yes --> H2{{"hook: pre_changelog"}}
     H2 --> Gen["Generate changelog"]
     Gen --> Cd{"--commit or --tag?"}
-    Cd -- yes --> Com["Commit changelog<br/>+ push unless --no-push"]
+    Cd -- yes --> Com["Commit changelog, locally"]
     Cd -- no --> Tg
     Com --> Tg{"--tag?"}
     S -- no --> Tg
-    Tg -- no --> SUM["Print summary"]
+    Tg -- no --> Pc{"committed and<br/>not --no-push?"}
+    Pc -- yes --> PushC["Push commit"]
+    Pc -- no --> SUM["Print summary"]
+    PushC --> SUM
     Tg -- yes --> H3{{"hook: pre_tag"}}
     H3 --> Tag["Create tag"]
     Tag --> Np{"--no-push?"}
-    Np -- no --> Push["Push tag"]
+    Np -- no --> Push["Push commit and tag, in one push"]
     Np -- yes --> H4
     Push --> H4{{"hook: post_tag<br/>fires regardless of --no-push"}}
     H4 --> SUM
@@ -92,7 +95,7 @@ flowchart TD
 |---|---|
 | `post_bump` | Right after the version is known, every time, even in a run that will change nothing else. |
 | `pre_changelog` | Before the changelog is written, when one is written this run. |
-| `pre_tag` | Before the tag is created, when one is created this run. |
+| `pre_tag` | Before the tag is created, when one is created this run. The release commit is not pushed yet. |
 | `post_tag` | After the tag is pushed, and also with `--no-push`. |
 | `pre_release` | `heraut release` only: before publishing, once per target. |
 | `post_release` | `heraut release` only: after publishing (and uploading files), once per target. |
@@ -134,9 +137,10 @@ hooks:
 
 ## When a hook fails
 
-A failing hook stops the run, and what already happened stays: a release commit pushed before a
-failing `pre_tag` hook stays pushed. [Recover from a failed release](failure-recovery.md) says how to
-finish.
+A failing hook stops the run, and what already happened stays. The release commit and the tag go to
+the remote together in one push, after `pre_tag`, so a failing `pre_tag` hook leaves the release commit
+on your machine only: fix the hook and run the same command again. A failing `post_tag` hook comes
+after that push. [Recover from a failed release](failure-recovery.md) says how to finish.
 
 `pre_release` and `post_release` are the exception, because they run once per target. A failing
 `pre_release` skips that target only; a failing `post_release` is reported, but the release is

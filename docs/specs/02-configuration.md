@@ -49,7 +49,7 @@ commits: ...           # optional — commit type set, scopes, tickets, enrichme
 rendering: ...         # optional — global exclude rules + template-block snippets + trailer rules
 forges: ...            # optional — code-hosting platforms for publishing and/or enrichment
 hooks: ...             # optional — shell commands run at points in the release lifecycle
-git: ...               # optional — push options for the changelog commit push and the tag push
+git: ...               # optional — push options for the changelog commit and the tag pushes
 ```
 
 | Field          | Required | Description                                                                                                                |
@@ -64,7 +64,7 @@ git: ...               # optional — push options for the changelog commit push
 | `rendering`    | No       | Global content-output overrides: exclude rules, template-block snippets, and footer-trailer rendering rules (see § `rendering` below). |
 | `forges`       | No       | Code-hosting platforms heraut talks to for publishing and/or commit enrichment (see § `forges` below). |
 | `hooks`        | No       | Shell commands run at points in the release lifecycle (see § `hooks` below). |
-| `git`          | No       | `--push-option` values for the two pushes heraut makes (see § `git` below). |
+| `git`          | No       | `--push-option` values for the commit and tag pushes (see § `git` below). |
 
 ### Design principles
 
@@ -1278,8 +1278,8 @@ release:
 
 ## `git`
 
-`git.push_options` lists the `--push-option` values of the two pushes heraut makes when it commits
-and tags ([ADR-0079](../adr/0079-push-options.md)):
+`git.push_options` lists the `--push-option` values of the changelog commit's push and of the tag's
+push when heraut commits and tags ([ADR-0079](../adr/0079-push-options.md)):
 
 ```yaml
 git:
@@ -1298,6 +1298,13 @@ flag. A value that is empty or contains a line break or a NUL byte is a config e
 before anything runs; any other value goes to the server unchecked, since push options mean what the
 server says they mean. With `--no-push` nothing is pushed and neither list is used. The `[dry-run]` push
 lines and the `release --dry-run --json` plan show them.
+
+The two lists also decide how the commit and the tag travel ([ADR-0083](../adr/0083-atomic-release-push.md)):
+when they are equal (both empty by default), the commit and the tag go in one
+`git push --atomic`, carrying that list, so the server takes both or neither. When they differ, heraut
+pushes the branch and then the tag, each with its own list, since one push carries one set of options
+and the server applies it to every ref of the push. A refused tag can then leave the release commit on
+the branch without its tag; the error says so, and running the same command again pushes the tag.
 
 The use it was made for: on GitLab, `ci.skip` on the commit push skips the release commit's pipeline
 while the tag's still runs. `[skip ci]` in `versioning.commit_message` cannot do that, since the tag
@@ -1402,7 +1409,7 @@ shorthand ADR-0053 originally shipped) is a config error — wrap it as `{ run: 
 |-----------------|------------------------------------------------------------------------|:---:|:---:|
 | `post_bump`     | Immediately after the next version is resolved — unconditionally, even when nothing else about this run will change anything (e.g. `disable_changelog: true` with no `--tag`). | ✓ | ✓ |
 | `pre_changelog` | Before changelog generation — only when a changelog actually generates this run. | ✓ | ✓ |
-| `pre_tag`       | Before the local git tag is created.                                    | ✓ | ✓ |
+| `pre_tag`       | Before the local git tag is created. The changelog commit exists, but has not been pushed yet: it goes to `origin` with the tag. | ✓ | ✓ |
 | `post_tag`      | After the tag is pushed to origin — fires even with `--no-push`; that flag changes what "the tag operation completed" means, not whether it happened. | ✓ | ✓ |
 | `pre_release`   | Before publishing to a platform, once per `release.targets` entry.      | ✓ | — |
 | `post_release`  | After publishing to a platform (and any asset upload), once per `release.targets` entry. | ✓ | — |
@@ -1514,7 +1521,8 @@ own exit code is the detection.
 
 `post_bump`/`pre_changelog`/`pre_tag`/`post_tag` behave like every other pipeline step: a failing
 hook aborts the run immediately, with no rollback of anything that already happened (e.g. a
-changelog commit that landed before a failing `pre_tag` hook stays committed). `pre_release`/
+changelog commit made before a failing `pre_tag` hook stays committed, locally: it is pushed with the
+tag, so the remote has not changed, [ADR-0083](../adr/0083-atomic-release-push.md)). `pre_release`/
 `post_release` are isolated **per platform** — a failing hook skips (`pre_release`) or warns
 (`post_release`, since publishing already happened) for that platform only, and the loop still
 attempts the remaining `release.targets`. The command still exits non-zero if any platform was

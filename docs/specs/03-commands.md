@@ -151,7 +151,7 @@ heraut release [--set-version <version>] [--set-build-id <id>] [--pre-release <l
 | `--set-build-id`         | CI build ID for the tag. Per-env strategies: substituted into the `{build}` token of `tag_format` (which must be `"+{build}"`). Plain semver without `tag_format`: appended as SemVer build metadata (`v1.4.0+158404`). Under `semver`/`semver-per-env` the resulting `<version>+<id>` must itself be valid SemVer — the build ID must be dot-separated `[0-9A-Za-z-]` identifiers — or heraut rejects it with a config error (ADR-0064); `calver`/`calver-per-env` accept letters, digits, `.`, `_` and `-` (every strategy rejects other characters, [ADR-0074](../adr/0074-command-line-values-that-reach-tags-and-hooks.md)). Requires `--set-version`. `--set-version` must not itself carry build metadata (`"+…"`) when `--set-build-id` is also given. |
 | `--regenerate-changelog` | Rebuild the entire changelog and re-enrich every section (batched per platform; one API call per commit on GitLab) instead of incrementally splicing just the new section. See [ADR-0038](../adr/0038-incremental-changelog.md). |
 | `--dry-run`              | Print the action plan; execute nothing. No git writes, no network calls, no file writes outside `/tmp`. Read-only git calls (tag list, log) still execute so the resolved version is accurate. |
-| `--json`                 | Only with `--dry-run` (otherwise a Usage error, exit 1): print the plan as one JSON envelope ([§ Machine-readable output](#machine-readable-output)) instead of the `[dry-run]` lines. `data` is `{tag, version, current_tag, pre_release, steps}`; `steps` lists, in the order a real run follows, `{action, point, target, commands, stage, notes, assets, pre_release, push_options}` entries (empty fields omitted). `action` is `hook` (with `point`: `post_bump`, `pre_changelog`, `pre_tag`, `post_tag`, `pre_release` or `post_release`, the rendered `commands` and `stage` patterns, and `target` the platform for the two per-platform points), `changelog`, `commit_changelog` (`target` the file), `tag`, `push_tag` (`target` the tag; it and `commit_changelog` carry `push_options`, the `git.push_options` their push sends), `notes` (single platform: generated once before publishing) or `publish` (`target` the platform; `notes`, `assets`, `pre_release` say what goes with it). Hooks are rendered, never run; `--no-hooks` and `disable_changelog` remove their steps as in a real run. Resolution warnings go in `warnings`. |
+| `--json`                 | Only with `--dry-run` (otherwise a Usage error, exit 1): print the plan as one JSON envelope ([§ Machine-readable output](#machine-readable-output)) instead of the `[dry-run]` lines. `data` is `{tag, version, current_tag, pre_release, steps}`; `steps` lists, in the order a real run follows, `{action, point, target, commands, stage, notes, assets, pre_release, push_options}` entries (empty fields omitted). `action` is `hook` (with `point`: `post_bump`, `pre_changelog`, `pre_tag`, `post_tag`, `pre_release` or `post_release`, the rendered `commands` and `stage` patterns, and `target` the platform for the two per-platform points), `changelog`, `commit_changelog` (`target` the file), `tag`, `push_tag` (`target` the tag; it and `commit_changelog` carry `push_options`, the `git.push_options` their push sends; `push_tag` is the push step, and its `refs` lists the refspecs it sends — the branch refspec when a changelog commit goes with the tag, then `refs/tags/<tag>` — with `atomic: true` when they go in one `git push --atomic`, [ADR-0083](../adr/0083-atomic-release-push.md)), `notes` (single platform: generated once before publishing) or `publish` (`target` the platform; `notes`, `assets`, `pre_release` say what goes with it). Hooks are rendered, never run; `--no-hooks` and `disable_changelog` remove their steps as in a real run. Resolution warnings go in `warnings`. |
 | `--env`                  | Active environment (required for per-env strategies, and an error under any other strategy, [ADR-0074](../adr/0074-command-line-values-that-reach-tags-and-hooks.md)). `auto` resolves it from the current git branch against each environment's `branch:` instead of naming one explicitly. |
 | `--force`                | "Release from here" ([ADR-0081](../adr/0081-force-means-release-from-here.md)): lifts E002 (destination ahead, [ADR-0007](../adr/0007-version-promotion-error-handling.md)), the unlisted-branch refusal of `versioning.branches` (without `--force`, `release` exits with a Config error when the current branch matches no entry or cannot be determined — detached HEAD with no `CI_COMMIT_BRANCH` / `GITHUB_REF_NAME` (branch refs only) / `BUILD_SOURCEBRANCH` (`refs/heads/` refs only)), and the per-environment `branch:` guard. Nothing else: E001 (target tag exists) and E003 are never bypassed, and E001 stops the run before anything is written; the `--set-version` tag probe runs as usual; `commits.enrichment_policy: required` is never downgraded (use `--offline` to release without PR/MR data). `--dry-run` is not refused, and `version next` / `version current` previews are unaffected. |
 | `--offline`              | Forces `commits.enrichment_policy: disabled` for this run regardless of what `.heraut.yml` sets, skipping PR/MR enrichment in changelog and release-notes generation. |
@@ -192,17 +192,18 @@ the block to tag only.
 2. **Resolve next version** — strategy-specific (see [Spec 04](04-versioning.md))
 3. **Generate changelog** (if `changelog` is configured and not disabled for the env)
    — writes to `changelog.output` (default `CHANGELOG.md`)
-4. **Commit changelog + push** — `chore(release): <version>`, then `git push`. If the
+4. **Commit changelog** — `chore(release): <version>`, committed locally; it reaches `origin` with
+   the tag in step 6 ([ADR-0083](../adr/0083-atomic-release-push.md)). If the
    regenerated changelog is byte-identical to the last commit (`git add` stages nothing —
    a re-run after a partial release within the same minute, since the footer carries a timestamp to
    the minute, or a release with no changelog-worthy commits), the
    commit is **skipped** with a warning naming the file, and the pipeline continues to tag
-   and publish rather than failing on git's "nothing to commit" exit. `git push origin HEAD`
-   still runs when `HEAD` is ahead of its upstream, so a retry after a failed push delivers
+   and publish rather than failing on git's "nothing to commit" exit. The branch is still pushed
+   in step 6 when `HEAD` is ahead of its upstream, so a retry after a failed push delivers
    the release commit the tag points at; a detached `HEAD` or a branch without upstream is
-   left alone. The push carries `git.push_options.commit` ([Spec 02](02-configuration.md#git)).
+   left alone.
    On a detached `HEAD` (GitLab CI always checks out the commit, not the branch) the push names
-   the CI job's branch instead: `git push origin HEAD:refs/heads/<branch>`, with the branch from
+   the CI job's branch instead: `HEAD:refs/heads/<branch>`, with the branch from
    `CI_COMMIT_BRANCH`, `GITHUB_REF_NAME` (when `GITHUB_REF_TYPE` is `branch`) or Azure's
    `BUILD_SOURCEBRANCH` (a `refs/heads/` ref). That branch must have been fetched
    (`refs/remotes/origin/<branch>` exists), so heraut never creates a branch on the remote. With no
@@ -210,8 +211,33 @@ the block to tag only.
    `--dry-run` included, with the Runtime code (3) and a hint to check out the branch. This
    lookup runs only when the run commits and pushes: `heraut release` with a changelog that is not
    disabled for the env, and `heraut changelog --commit`/`--tag` without `--no-push`.
-5. **Create git tag** (annotated by default; set `versioning.tag_type: lightweight` to use a bare ref tag) on the changelog commit, then `git push origin refs/tags/<tag>`, carrying `git.push_options.tag`
-6. **For each target** in `release.targets` (in declared order, or the single resolved
+5. **Create git tag** (annotated by default; set `versioning.tag_type: lightweight` to use a bare ref
+   tag) on the changelog commit, locally, after the `pre_tag` hooks.
+6. **Push** — one step that sends the branch (when step 4 committed, or `HEAD` is ahead of its
+   upstream) and the tag, labelled "Push commit and tag", or "Push tag" when the run has no
+   changelog commit step:
+   - **Both refs, one atomic push:** `git push --atomic origin <branch refspec> refs/tags/<tag>`,
+     where the branch refspec is `HEAD`, or `HEAD:refs/heads/<branch>` from a detached `HEAD`. The
+     server applies both refs or neither. Used when `git.push_options.commit` and `.tag` are equal
+     (both empty by default); the push carries that list.
+   - **Two pushes,** the branch then the tag, each with its own list, when the two lists differ: one
+     push carries one set of options, and the lists exist to treat the two pushes differently
+     ([Spec 02 § `git`](02-configuration.md#git)). A server that refuses `--atomic` ("the receiving
+     end does not support --atomic push", before anything is sent) gets the same two pushes, and the
+     step says so under its line.
+   - **The tag alone** (`git push origin refs/tags/<tag>`, carrying `git.push_options.tag`, no
+     `--atomic`) when the branch has nothing new: the changelog is disabled, the run is a SemVer
+     pre-release, or nothing was committed and `HEAD` is not ahead of its upstream.
+
+   **When a push fails,** heraut deletes the local tag it created in step 5 and the step's error
+   says what reached `origin` and what did not: "nothing was pushed: the release commit `<sha>` is
+   only on your local `<branch>`", or, after a branch push in the two-push case, "`<branch>` on
+   origin has the release commit `<sha>`, but the tag `<tag>` was not pushed". It ends with the next
+   command: run the same heraut command again (from the branch's new tip in the second case). The
+   retry regenerates the same version and changelog, commits nothing, and pushes what is missing. If
+   the local tag cannot be deleted, the message gives `git tag -d <tag>` first. The `post_tag` hooks
+   run after this step, so they run only once the tag is on `origin`.
+7. **For each target** in `release.targets` (in declared order, or the single resolved
    forge with default options when `release.targets` is omitted):
    1. **Generate release notes** — regenerated independently for *this* target, using
       *its* link context, since a multi-target release can point at different forges
@@ -239,8 +265,8 @@ re-resolves it.
 
 ### The remote is always `origin`
 
-heraut pushes the changelog commit (`git push origin HEAD`, or `HEAD:refs/heads/<branch>` from a detached
-`HEAD`, § `heraut release` step 4) and the tag (`git push origin refs/tags/<tag>`) to a
+heraut pushes the changelog commit (`HEAD`, or `HEAD:refs/heads/<branch>` from a detached
+`HEAD`) and the tag (`refs/tags/<tag>`), § `heraut release` step 6, to a
 remote named `origin`, and reads `git remote get-url origin` to detect the forge when none is configured
 and no CI environment names it. There is no setting for another remote name. A checkout whose upstream
 is called something else (a fork workflow, say) needs a remote called `origin` pointing at the repository
@@ -293,7 +319,7 @@ heraut changelog [--commit] [--tag] [--no-push] [--set-version <version>] [--reg
 |----------------|----------------------------------------------------------------------------------------------------------|
 | `--commit`     | After generating, commit `CHANGELOG.md` and push.                                                        |
 | `--tag`        | After committing, create and push a git tag on that commit. Implies `--commit`.                          |
-| `--no-push`    | Commit and tag locally without pushing. Skips both `git push origin HEAD` and `git push origin refs/tags/<tag>`. Only meaningful with `--commit`/`--tag`. |
+| `--no-push`    | Commit and tag locally without pushing: the push step is left out. Only meaningful with `--commit`/`--tag`. |
 | `--set-version`| Override the auto-computed version. Bypasses bump resolution. Same validation as `heraut release --set-version` (ADR-0064): non-empty, only `[0-9A-Za-z._+/-]` (so no whitespace or shell syntax), and — under `semver`/`semver-per-env` — a valid SemVer v2 version carrying no build metadata, or — under `calver`/`calver-per-env` — the canonical form of `versioning.format`. The tag-collision probe ([ADR-0073](../adr/0073-set-version-always-probes-for-an-existing-tag.md)) runs only with `--tag`: re-rendering the changelog of an already-released version without `--tag` is not a collision. |
 | `--set-build-id` | CI build ID for the tag. Per-env strategies: substituted into the `{build}` token of `tag_format` (which must be `"+{build}"`). Plain semver without `tag_format`: appended as SemVer build metadata (`v1.4.0+158404`). Under `semver`/`semver-per-env` the resulting `<version>+<id>` must itself be valid SemVer — the build ID must be dot-separated `[0-9A-Za-z-]` identifiers — or heraut rejects it with a config error (ADR-0064); `calver`/`calver-per-env` accept letters, digits, `.`, `_` and `-` (every strategy rejects other characters, [ADR-0074](../adr/0074-command-line-values-that-reach-tags-and-hooks.md)). Requires `--set-version`. `--set-version` must not itself carry build metadata (`"+…"`) when `--set-build-id` is also given. |
 | `--regenerate` | Rebuild the entire changelog and re-enrich every section (batched per platform; one API call per commit on GitLab) instead of incrementally splicing just the new section. See [ADR-0038](../adr/0038-incremental-changelog.md). |
@@ -310,14 +336,17 @@ relative to these steps, see [Guide: Release pipeline and hook positions](../gui
 
 1. Resolve next version (or use `--set-version`)
 2. Generate and update `CHANGELOG.md` (only if `changelog` is configured)
-3. Commit and push — `chore(release): <version>` (push skipped with `--no-push`). If
+3. Commit — `chore(release): <version>`, locally. If
    `git add` stages nothing (the changelog is byte-identical to the last commit), the
    commit is skipped with a warning naming the file; with `--tag` the tag is still created
-   on the current `HEAD`. A push still happens when `HEAD` is ahead of its upstream (a retry
-   after a failed push), unless `--no-push`; a detached `HEAD` or a branch without upstream
-   is left alone. The push carries `git.push_options.commit` ([Spec 02](02-configuration.md#git)).
+   on the current `HEAD`. The branch is still pushed in step 5 when `HEAD` is ahead of its upstream
+   (a retry after a failed push); a detached `HEAD` or a branch without upstream is left alone.
 4. Create a git tag (annotated by default; set `versioning.tag_type: lightweight` for a bare ref tag) on that commit
-5. Push tag (`git push origin refs/tags/<tag>`, carrying `git.push_options.tag`) — skipped with `--no-push`
+5. Push — the same step as `heraut release` step 6: the branch and the tag in one
+   `git push --atomic` when their `git.push_options` lists are equal, else two pushes; the tag alone
+   when the branch has nothing new. A failed push deletes the local tag and says what reached
+   `origin`. Without `--tag`, the step ("Push commit") pushes the branch only, with
+   `git.push_options.commit`. Skipped with `--no-push`.
 
 With `--no-push`, the commit and tag are created locally only; push them yourself (or
 let a CI job own pushing) afterwards. The flag is a no-op without `--commit`/`--tag`,

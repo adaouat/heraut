@@ -62,7 +62,7 @@ The release plan lists the steps in the order they run:
   {"action":"changelog","target":"CHANGELOG.md"},
   {"action":"commit_changelog","target":"CHANGELOG.md"},
   {"action":"tag","target":"v1.4.0"},
-  {"action":"push_tag","target":"v1.4.0"},
+  {"action":"push_tag","target":"v1.4.0","refs":["HEAD","refs/tags/v1.4.0"],"atomic":true},
   {"action":"notes"},
   {"action":"publish","target":"github","notes":true}
 ]},"warnings":[]}

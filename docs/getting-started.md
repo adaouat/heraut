@@ -120,9 +120,9 @@ the last tag: a `fix:` bumps the patch (`v0.1.1`), a `feat:` the minor (`v0.2.0`
 $ heraut release --dry-run
 ✓ [1/7] Resolve version — v0.1.0
 ✓ [2/7] Generate changelog — [dry-run] would write CHANGELOG.md
-✓ [3/7] Commit changelog — [dry-run] would commit and push
+✓ [3/7] Commit changelog — [dry-run] would commit
 ✓ [4/7] Create tag v0.1.0 — [dry-run] would tag
-✓ [5/7] Push tag — [dry-run] would push v0.1.0
+✓ [5/7] Push commit and tag — [dry-run] would push HEAD and refs/tags/v0.1.0 atomically
 ✓ [6/7] Generate release notes — [dry-run] would generate
 ✓ [7/7] Publish to github — [dry-run] would create release
 ```

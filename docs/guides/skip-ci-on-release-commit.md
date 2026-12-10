@@ -7,8 +7,8 @@ second.
 
 ## GitLab: a push option
 
-GitLab skips a push's pipeline when the push carries the `ci.skip` option. heraut sends options on
-each of its two pushes separately:
+GitLab skips a push's pipeline when the push carries the `ci.skip` option. heraut takes a list of
+options for the commit's push and another for the tag's:
 
 ```yaml
 # .heraut.yml
@@ -19,14 +19,19 @@ git:
 ```
 
 The release commit's pipeline appears in GitLab as `skipped`; the tag's runs as usual. `--dry-run`
-shows the option on the push:
+shows the options on the push:
 
 ```console
 $ heraut release --dry-run
 …
-✓ [3/7] Commit changelog — [dry-run] would commit and push (--push-option=ci.skip)
+✓ [5/7] Push commit and tag — [dry-run] would push HEAD (--push-option=ci.skip), then refs/tags/v1.4.0
 …
 ```
+
+A push carries one set of options, and GitLab applies them to every ref in it. So when the two lists
+differ, heraut pushes the commit, then the tag, instead of sending both in the one push it uses
+otherwise, where the remote takes both or neither. If the tag's push then fails, the release commit
+is already on the branch: the error says so, and running the same command again pushes the tag.
 
 Other GitLab push options work the same way, e.g. `ci.variable="DEPLOY=true"` on the tag push to
 pass a variable to the tag's pipeline.

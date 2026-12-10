@@ -103,7 +103,8 @@ stdout stays empty, the message is on stderr, exit 1.
 
 `release --dry-run --json` returns `data.steps` in execution order. Each step has an `action`:
 `hook` (with `point` and the rendered `commands`), `changelog`, `commit_changelog`, `tag`, `push_tag`
-(these two with any `push_options` their push sends), `notes`, `publish` (with `target`, `notes`,
+(these two with any `push_options` their push sends; `push_tag` is the one push, its `refs` the
+branch and the tag it sends, `atomic` true when they go together), `notes`, `publish` (with `target`, `notes`,
 `assets`, `pre_release`). `data.pre_release` is true for a
 SemVer pre-release, which publishes as a pre-release and never writes `CHANGELOG.md`.
 
