@@ -1,6 +1,7 @@
 # ADR-0079: Push options for the release pushes — `git.push_options`
 
-- **Status**: Accepted
+- **Status**: Accepted (amended by [ADR-0083](0083-atomic-release-push.md): equal lists now go in one
+  atomic push of the commit and the tag; different lists keep the two pushes described here)
 - **Date**: 2026-11-03
 - **Deciders**: bchatard
 
