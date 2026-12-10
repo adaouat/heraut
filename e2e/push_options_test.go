@@ -85,7 +85,7 @@ func TestPushOptions_ReleaseJSONPlanListsThem(t *testing.T) {
 
 	require.Equal(t, exitOK, res.ExitCode, "stdout:\n%s\nstderr:\n%s", res.Stdout, res.Stderr)
 	assert.Contains(t, res.Stdout, `{"action":"commit_changelog","target":"CHANGELOG.md","push_options":["ci.skip"]}`)
-	assert.Contains(t, res.Stdout, `{"action":"push_tag","target":"v0.1.0","push_options":["ci.variable=DEPLOY=true","-x"]}`)
+	assert.Contains(t, res.Stdout, `{"action":"push_tag","target":"v0.1.0","push_options":["ci.variable=DEPLOY=true","-x"],"refs":["HEAD","refs/tags/v0.1.0"]}`)
 }
 
 func TestPushOptions_ARemoteWithoutSupportRefusesThePush(t *testing.T) {

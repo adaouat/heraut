@@ -19,6 +19,10 @@ type PlanStep struct {
 	PreRelease bool     `json:"pre_release,omitempty"`
 	// PushOptions are commit_changelog's and push_tag's --push-option values (ADR-0079).
 	PushOptions []string `json:"push_options,omitempty"`
+	// Refs are the refspecs push_tag sends: the branch refspec when a changelog commit goes with the
+	// tag, then refs/tags/<tag>. Atomic is true when they go in one `git push --atomic` (ADR-0083).
+	Refs   []string `json:"refs,omitempty"`
+	Atomic bool     `json:"atomic,omitempty"`
 }
 
 // Plan is what Run would do, computed without executing, writing or contacting anything.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/adaouat/heraut/internal/port"
 	"github.com/adaouat/heraut/internal/ui"
@@ -117,7 +118,7 @@ func (p *Pipeline) releaseFlow(ctx context.Context, result versioning.Result) *r
 				name: "Commit changelog",
 				exec: func() (string, []string, error) {
 					var err error
-					committed, err = p.git.commitChangelog(append([]string{file()}, stage...), commitMessage(p.cfg.CommitMessage, result.Version), true, p.cfg.CommitPushOptions)
+					committed, err = p.git.commitChangelog(append([]string{file()}, stage...), commitMessage(p.cfg.CommitMessage, result.Version), true)
 					if err != nil {
 						return "", nil, fmt.Errorf("committing changelog: %w", err)
 					}
@@ -128,9 +129,7 @@ func (p *Pipeline) releaseFlow(ctx context.Context, result versioning.Result) *r
 						warnNothingToCommit(p.out, file())
 					}
 				},
-				dry: func() (string, []string, error) {
-					return withPushOptions("[dry-run] would commit and push", p.cfg.CommitPushOptions), nil, nil
-				},
+				dry: func() (string, []string, error) { return "[dry-run] would commit", nil, nil },
 				plan: func() ([]PlanStep, error) {
 					return []PlanStep{{Action: "commit_changelog", Target: file(), PushOptions: p.cfg.CommitPushOptions}}, nil
 				},
@@ -152,16 +151,7 @@ func (p *Pipeline) releaseFlow(ctx context.Context, result versioning.Result) *r
 			dry:  func() (string, []string, error) { return "[dry-run] would tag", nil, nil },
 			plan: func() ([]PlanStep, error) { return []PlanStep{{Action: "tag", Target: result.Tag}}, nil },
 		},
-		releaseStep{
-			name: "Push tag",
-			exec: func() (string, []string, error) { return "", nil, p.git.pushTag(result.Tag, p.cfg.TagPushOptions) },
-			dry: func() (string, []string, error) {
-				return withPushOptions(fmt.Sprintf("[dry-run] would push %s", result.Tag), p.cfg.TagPushOptions), nil, nil
-			},
-			plan: func() ([]PlanStep, error) {
-				return []PlanStep{{Action: "push_tag", Target: result.Tag, PushOptions: p.cfg.TagPushOptions}}, nil
-			},
-		})
+		newPushStep(&p.git, result.Tag, p.cfg.Changelog != nil && !p.cfg.DisableChangelog, p.cfg.CommitPushOptions, p.cfg.TagPushOptions))
 	if s, ok := p.hookStep("post_tag", p.cfg.PostTagHooks, vars, nil); ok {
 		flow.body = append(flow.body, s)
 	}
@@ -229,6 +219,61 @@ func newHookStep(noHooks bool, git *gitHelper, point string, steps []HookStep, v
 			return []PlanStep{entry}, err
 		},
 	}, true
+}
+
+// newPushStep builds the one step that sends a run's work to origin (ADR-0083): the changelog commit
+// when withCommit (a commit step runs before it) and the tag when tag is set. git.pushRelease decides
+// at run time whether the branch has anything to send.
+func newPushStep(git *gitHelper, tag string, withCommit bool, commitOpts, tagOpts []string) releaseStep {
+	branchRef := func() string { return git.commitPushRef() }
+	tagRef := "refs/tags/" + tag
+	atomic := withCommit && tag != "" && slices.Equal(commitOpts, tagOpts)
+
+	name := "Push tag"
+	switch {
+	case withCommit && tag != "":
+		name = "Push commit and tag"
+	case withCommit:
+		name = "Push commit"
+	}
+	return releaseStep{
+		name: name,
+		exec: func() (string, []string, error) {
+			subs, err := git.pushRelease(tag, commitOpts, tagOpts)
+			if err != nil {
+				return "", nil, err
+			}
+			switch {
+			case withCommit && !git.branchPending && tag != "":
+				return "the tag only: the branch has nothing new", subs, nil
+			case withCommit && !git.branchPending:
+				return "nothing new to push", subs, nil
+			}
+			return "", subs, nil
+		},
+		dry: func() (string, []string, error) {
+			switch {
+			case atomic:
+				return withPushOptions(fmt.Sprintf("[dry-run] would push %s and %s atomically", branchRef(), tagRef), tagOpts), nil, nil
+			case withCommit && tag != "":
+				return fmt.Sprintf("[dry-run] would push %s, then %s",
+					withPushOptions(branchRef(), commitOpts), withPushOptions(tagRef, tagOpts)), nil, nil
+			case withCommit:
+				return withPushOptions("[dry-run] would push "+branchRef(), commitOpts), nil, nil
+			}
+			return withPushOptions("[dry-run] would push "+tag, tagOpts), nil, nil
+		},
+		plan: func() ([]PlanStep, error) {
+			if tag == "" {
+				return nil, nil
+			}
+			refs := []string{tagRef}
+			if withCommit {
+				refs = []string{branchRef(), tagRef}
+			}
+			return []PlanStep{{Action: "push_tag", Target: tag, PushOptions: tagOpts, Refs: refs, Atomic: atomic}}, nil
+		},
+	}
 }
 
 // warnIfStageUncommitted makes a hook step report the stage patterns it declared when this run has

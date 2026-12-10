@@ -117,6 +117,7 @@ func TestHooks_AFailingHookAbortsWithoutRollback(t *testing.T) {
     - run: "exit 7"
 `))
 	repo.Commit("feat: one")
+	remoteMain := repo.GitRemote("rev-parse", "main")
 
 	res := repo.Run(bin, nil, "changelog", "--commit", "--tag", "--offline")
 
@@ -126,7 +127,7 @@ func TestHooks_AFailingHookAbortsWithoutRollback(t *testing.T) {
 	assert.Contains(t, out, "changelog failed", "the panel heading names the command, not the generation step")
 	assert.NotContains(t, out, "generation failed", "the failing hook is not the changelog generation")
 	assert.Equal(t, "chore(release): 0.1.0", repo.Git("log", "-1", "--format=%s"), "the changelog commit stays")
-	assert.Equal(t, repo.Git("rev-parse", "HEAD"), repo.GitRemote("rev-parse", "main"), "and it was already pushed")
+	assert.Equal(t, remoteMain, repo.GitRemote("rev-parse", "main"), "but it goes out with the tag, so it was not pushed")
 	assert.Empty(t, repo.Git("tag", "-l"), "but no tag was created")
 	assert.Empty(t, repo.GitRemote("tag", "-l"))
 }

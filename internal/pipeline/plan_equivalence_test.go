@@ -50,7 +50,11 @@ func planStepNames(plan pipeline.Plan) []string {
 		case "tag":
 			names = append(names, "Create tag "+s.Target)
 		case "push_tag":
-			names = append(names, "Push tag")
+			if len(s.Refs) > 1 {
+				names = append(names, "Push commit and tag")
+			} else {
+				names = append(names, "Push tag")
+			}
 		case "notes":
 			names = append(names, "Generate release notes")
 		case "publish":

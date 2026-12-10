@@ -64,6 +64,7 @@ func TestChangelogRun_Reporter_WithCommit(t *testing.T) {
 		"Resolve version",
 		"Generate changelog",
 		"Commit changelog",
+		"Push commit",
 	}, stepNames(captured))
 }
 
@@ -73,9 +74,8 @@ func TestChangelogRun_Reporter_WithTag(t *testing.T) {
 	mr.QueueResponse("", "", nil)               // git add
 	mr.QueueResponse("CHANGELOG.md\n", "", nil) // git diff --cached --name-only (staged)
 	mr.QueueResponse("", "", nil)               // git commit
-	mr.QueueResponse("", "", nil)               // git push
 	mr.QueueResponse("", "", nil)               // git tag
-	mr.QueueResponse("", "", nil)               // git push <tag>
+	mr.QueueResponse("", "", nil)               // git push --atomic HEAD <tag>
 
 	gen := &testutil.MockGenerator{}
 
@@ -96,7 +96,7 @@ func TestChangelogRun_Reporter_WithTag(t *testing.T) {
 		"Generate changelog",
 		"Commit changelog",
 		fmt.Sprintf("Create tag %s", "v1.2.3"),
-		"Push tag",
+		"Push commit and tag",
 	}, stepNames(captured))
 }
 
@@ -151,7 +151,7 @@ func TestChangelogRun_Reporter_DryRunSequence(t *testing.T) {
 	assert.Contains(t, names, "Generate changelog")
 	assert.Contains(t, names, "Commit changelog")
 	assert.Contains(t, names, fmt.Sprintf("Create tag %s", "v1.2.3"))
-	assert.Contains(t, names, "Push tag")
+	assert.Contains(t, names, "Push commit and tag")
 }
 
 // TestChangelogRun_Reporter_DisabledChangelog verifies that the output contains

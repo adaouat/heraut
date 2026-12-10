@@ -448,10 +448,11 @@ changelog:
 
 # ── git ───────────────────────────────────────────────────────────────────────
 #
-# push_options — --push-option values for the two pushes heraut makes when it
-# commits and tags, passed in order. commit applies to the changelog
-# commit push (git push origin HEAD), tag to the tag push (git push origin <tag>).
-# Unused with --no-push. Values are the server's: GitLab reads ci.skip and
+# push_options — --push-option values for the release commit's push and the
+# tag's push, passed in order. When the two lists are equal (the default: both
+# empty), the commit and the tag go in one atomic push with that list, so the
+# remote takes both or neither. When they differ, heraut pushes the commit
+# (with commit) and then the tag (with tag). Unused with --no-push. Values are the server's: GitLab reads ci.skip and
 # ci.variable="KEY=VALUE". github.com accepts push options and ignores them. A
 # remote that does not support push options refuses the push. Overridable per
 # environment (see the environments block above).

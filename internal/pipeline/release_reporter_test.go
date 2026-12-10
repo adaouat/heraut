@@ -105,7 +105,7 @@ func TestRun_Reporter_WithChangelog(t *testing.T) {
 		"Generate changelog",
 		"Commit changelog",
 		"Create tag v1.2.3",
-		"Push tag",
+		"Push commit and tag",
 		"Publish to github",
 	}, names)
 }
@@ -336,7 +336,7 @@ func TestRun_Reporter_DryRunSequence(t *testing.T) {
 	assert.Contains(t, names, "Generate changelog")
 	assert.Contains(t, names, "Commit changelog")
 	assert.Contains(t, names, fmt.Sprintf("Create tag %s", "v1.2.3"))
-	assert.Contains(t, names, "Push tag")
+	assert.Contains(t, names, "Push commit and tag")
 	assert.Contains(t, names, "Publish to github")
 }
 

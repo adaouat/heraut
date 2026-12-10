@@ -62,9 +62,8 @@ func TestRun_PostBumpHook_StagePatternIncludedInCommit(t *testing.T) {
 	mr.QueueResponse("", "", nil)               // git add
 	mr.QueueResponse("CHANGELOG.md\n", "", nil) // git diff --cached --name-only (staged)
 	mr.QueueResponse("", "", nil)               // git commit
-	mr.QueueResponse("", "", nil)               // git push
 	mr.QueueResponse("", "", nil)               // git tag
-	mr.QueueResponse("", "", nil)               // git push <tag>
+	mr.QueueResponse("", "", nil)               // git push --atomic HEAD <tag>
 
 	gen := &testutil.MockGenerator{}
 	cfg := &pipeline.Config{
@@ -75,7 +74,7 @@ func TestRun_PostBumpHook_StagePatternIncludedInCommit(t *testing.T) {
 	p := pipeline.New(mr, &fakeResolver{result: resolvedResult("v1.2.3")}, cfg, &bytes.Buffer{}, false)
 	require.NoError(t, p.Run(t.Context()))
 
-	require.Len(t, mr.Calls, 7)
+	require.Len(t, mr.Calls, 6)
 	assert.Equal(t, []string{"add", "CHANGELOG.md", "extra.txt"}, mr.Calls[1].Args)
 }
 
@@ -90,9 +89,8 @@ func TestRun_PostBumpAndPreChangelogHooks_StagePatternsCombinedInCommit(t *testi
 	mr.QueueResponse("", "", nil)               // git add
 	mr.QueueResponse("CHANGELOG.md\n", "", nil) // git diff --cached --name-only (staged)
 	mr.QueueResponse("", "", nil)               // git commit
-	mr.QueueResponse("", "", nil)               // git push
 	mr.QueueResponse("", "", nil)               // git tag
-	mr.QueueResponse("", "", nil)               // git push <tag>
+	mr.QueueResponse("", "", nil)               // git push --atomic HEAD <tag>
 
 	gen := &testutil.MockGenerator{}
 	cfg := &pipeline.Config{
@@ -104,7 +102,7 @@ func TestRun_PostBumpAndPreChangelogHooks_StagePatternsCombinedInCommit(t *testi
 	p := pipeline.New(mr, &fakeResolver{result: resolvedResult("v1.2.3")}, cfg, &bytes.Buffer{}, false)
 	require.NoError(t, p.Run(t.Context()))
 
-	require.Len(t, mr.Calls, 8)
+	require.Len(t, mr.Calls, 7)
 	assert.Equal(t, []string{"add", "CHANGELOG.md", "postbump.txt", "prechangelog.txt"}, mr.Calls[2].Args)
 }
 

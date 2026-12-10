@@ -5,7 +5,7 @@
 Resolve next version, generate changelog, tag, and publish.
 
 Release the next version: resolve it from the commits since the last tag, write the changelog and
-commit it, create and push the tag, then publish a release with its notes to each target in
+commit it, create the tag, push the commit and the tag together, then publish a release with its notes to each target in
 .heraut.yml (GitHub, GitLab). Run it from the branch you release from, with the full history fetched.
 --dry-run shows every step first; if a step fails, heraut stops there and says what is done.
 

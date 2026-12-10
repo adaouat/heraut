@@ -18,7 +18,8 @@ var (
 	tagOpts    = []string{"ci.variable=DEPLOY=true", "-x"}
 )
 
-// queueCommitAndTag queues add → diff --cached (staged) → commit → push HEAD → tag → push <tag>.
+// queueCommitAndTag queues add → diff --cached (staged) → commit → tag → push HEAD → push <tag>:
+// different commit and tag options need two pushes (ADR-0083).
 func queueCommitAndTag(mr *exectest.MockRunner) {
 	mr.QueueResponse("", "", nil)
 	mr.QueueResponse("CHANGELOG.md\n", "", nil)
@@ -43,7 +44,8 @@ func TestRun_PushOptions_ReachBothPushes(t *testing.T) {
 	require.NoError(t, p.Run(t.Context()))
 
 	require.Len(t, mr.Calls, 6)
-	assert.Equal(t, []string{"push", "--push-option=ci.skip", "origin", "HEAD"}, mr.Calls[3].Args)
+	assert.Equal(t, []string{"tag", "v1.2.3"}, mr.Calls[3].Args)
+	assert.Equal(t, []string{"push", "--push-option=ci.skip", "origin", "HEAD"}, mr.Calls[4].Args)
 	assert.Equal(t, []string{"push", "--push-option=ci.variable=DEPLOY=true", "--push-option=-x", "origin", "refs/tags/v1.2.3"}, mr.Calls[5].Args)
 }
 
@@ -62,7 +64,8 @@ func TestChangelogRun_PushOptions_ReachBothPushes(t *testing.T) {
 	require.NoError(t, p.Run(t.Context()))
 
 	require.Len(t, mr.Calls, 6)
-	assert.Equal(t, []string{"push", "--push-option=ci.skip", "origin", "HEAD"}, mr.Calls[3].Args)
+	assert.Equal(t, []string{"tag", "v1.2.3"}, mr.Calls[3].Args)
+	assert.Equal(t, []string{"push", "--push-option=ci.skip", "origin", "HEAD"}, mr.Calls[4].Args)
 	assert.Equal(t, []string{"push", "--push-option=ci.variable=DEPLOY=true", "--push-option=-x", "origin", "refs/tags/v1.2.3"}, mr.Calls[5].Args)
 }
 
@@ -106,8 +109,9 @@ func TestRun_DryRun_PushOptionsInReporterLines(t *testing.T) {
 	for _, s := range captured {
 		results[s.name] = s.result
 	}
-	assert.Equal(t, "[dry-run] would commit and push (--push-option=ci.skip)", results["Commit changelog"])
-	assert.Equal(t, "[dry-run] would push v1.2.3 (--push-option=ci.variable=DEPLOY=true --push-option=-x)", results["Push tag"])
+	assert.Equal(t, "[dry-run] would commit", results["Commit changelog"])
+	assert.Equal(t, "[dry-run] would push HEAD (--push-option=ci.skip), then refs/tags/v1.2.3 (--push-option=ci.variable=DEPLOY=true --push-option=-x)", results["Push commit and tag"],
+		"different options: two pushes, each with its own")
 }
 
 func TestRun_DryRun_NoPushOptionsKeepsTheLines(t *testing.T) {
@@ -125,8 +129,8 @@ func TestRun_DryRun_NoPushOptionsKeepsTheLines(t *testing.T) {
 	for _, s := range captured {
 		results[s.name] = s.result
 	}
-	assert.Equal(t, "[dry-run] would commit and push", results["Commit changelog"])
-	assert.Equal(t, "[dry-run] would push v1.2.3", results["Push tag"])
+	assert.Equal(t, "[dry-run] would commit", results["Commit changelog"])
+	assert.Equal(t, "[dry-run] would push HEAD and refs/tags/v1.2.3 atomically", results["Push commit and tag"])
 }
 
 func TestChangelogRun_DryRun_PushOptionsInReporterLines(t *testing.T) {
@@ -146,8 +150,9 @@ func TestChangelogRun_DryRun_PushOptionsInReporterLines(t *testing.T) {
 	for _, s := range captured {
 		results[s.name] = s.result
 	}
-	assert.Equal(t, "[dry-run] would commit and push (--push-option=ci.skip)", results["Commit changelog"])
-	assert.Equal(t, "[dry-run] would push v1.2.3 (--push-option=ci.variable=DEPLOY=true --push-option=-x)", results["Push tag"])
+	assert.Equal(t, "[dry-run] would commit", results["Commit changelog"])
+	assert.Equal(t, "[dry-run] would push HEAD (--push-option=ci.skip), then refs/tags/v1.2.3 (--push-option=ci.variable=DEPLOY=true --push-option=-x)", results["Push commit and tag"],
+		"different options: two pushes, each with its own")
 }
 
 func TestChangelogRun_DryRun_NoPushHidesPushOptions(t *testing.T) {
@@ -185,4 +190,27 @@ func TestPlan_PushOptionsOnPushSteps(t *testing.T) {
 	assert.Equal(t, commitOpts, byAction["commit_changelog"].PushOptions)
 	assert.Equal(t, tagOpts, byAction["push_tag"].PushOptions)
 	assert.Empty(t, byAction["tag"].PushOptions, "only the push steps carry options")
+	assert.Equal(t, []string{"HEAD", "refs/tags/v1.2.3"}, byAction["push_tag"].Refs)
+	assert.False(t, byAction["push_tag"].Atomic, "different options: two pushes")
+}
+
+func TestPlan_EqualPushOptionsMakeOneAtomicPush(t *testing.T) {
+	cfg := &pipeline.Config{
+		Changelog:         &testutil.MockGenerator{},
+		ChangelogFile:     "CHANGELOG.md",
+		Platforms:         []port.Platform{&testutil.MockPlatform{PlatformName: "github"}},
+		CommitPushOptions: commitOpts,
+		TagPushOptions:    commitOpts,
+	}
+
+	plan, _, err := planFor(t, cfg, resolvedResult("v1.2.3"))
+	require.NoError(t, err)
+
+	byAction := map[string]pipeline.PlanStep{}
+	for _, s := range plan.Steps {
+		byAction[s.Action] = s
+	}
+	assert.Equal(t, []string{"HEAD", "refs/tags/v1.2.3"}, byAction["push_tag"].Refs)
+	assert.True(t, byAction["push_tag"].Atomic)
+	assert.Equal(t, commitOpts, byAction["push_tag"].PushOptions)
 }

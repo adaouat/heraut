@@ -143,11 +143,9 @@ func TestRun_WithChangelog(t *testing.T) {
 	mr.QueueResponse("CHANGELOG.md\n", "", nil)
 	// git commit
 	mr.QueueResponse("", "", nil)
-	// git push
-	mr.QueueResponse("", "", nil)
 	// git tag
 	mr.QueueResponse("", "", nil)
-	// git push <tag>
+	// git push --atomic HEAD <tag>
 	mr.QueueResponse("", "", nil)
 
 	changelog := &testutil.MockGenerator{GenerateOut: ""}
@@ -165,14 +163,13 @@ func TestRun_WithChangelog(t *testing.T) {
 	require.Len(t, changelog.GenerateCalls, 1)
 	assert.Equal(t, "v1.2.3", changelog.GenerateCalls[0])
 
-	// git add → git diff --cached → git commit → git push → git tag → git push <tag>
-	require.Len(t, mr.Calls, 6)
+	// git add → git diff --cached → git commit → git tag → one atomic push of both refs (ADR-0083)
+	require.Len(t, mr.Calls, 5)
 	assert.Equal(t, []string{"add", "CHANGELOG.md"}, mr.Calls[0].Args)
 	assert.Equal(t, []string{"diff", "--cached", "--name-only"}, mr.Calls[1].Args)
 	assert.Equal(t, "commit", mr.Calls[2].Args[0])
-	assert.Equal(t, []string{"push", "origin", "HEAD"}, mr.Calls[3].Args)
-	assert.Equal(t, []string{"tag", "v1.2.3"}, mr.Calls[4].Args)
-	assert.Equal(t, []string{"push", "origin", "refs/tags/v1.2.3"}, mr.Calls[5].Args)
+	assert.Equal(t, []string{"tag", "v1.2.3"}, mr.Calls[3].Args)
+	assert.Equal(t, []string{"push", "--atomic", "origin", "HEAD", "refs/tags/v1.2.3"}, mr.Calls[4].Args)
 }
 
 // TestRun_WithNotes verifies release notes are generated and passed to CreateRelease.
@@ -582,7 +579,8 @@ func TestRun_DryRun(t *testing.T) {
 	for _, s := range captured {
 		results[s.name] = s.result
 	}
-	assert.Equal(t, "[dry-run] would push v1.2.3", results["Push tag"])
+	assert.Equal(t, "[dry-run] would commit", results["Commit changelog"])
+	assert.Equal(t, "[dry-run] would push HEAD and refs/tags/v1.2.3 atomically", results["Push commit and tag"])
 }
 
 // TestRun_DisableChangelog verifies changelog step is skipped when flag is set.
@@ -868,7 +866,11 @@ func TestRun_GitPushError(t *testing.T) {
 	mr.QueueResponse("", "", nil)                         // git add OK
 	mr.QueueResponse("CHANGELOG.md\n", "", nil)           // git diff --cached (staged)
 	mr.QueueResponse("", "", nil)                         // git commit OK
-	mr.QueueResponse("", "", errors.New("push rejected")) // git push fails
+	mr.QueueResponse("", "", nil)                         // git tag OK
+	mr.QueueResponse("", "", errors.New("push rejected")) // git push --atomic fails
+	mr.QueueResponse("", "", nil)                         // git tag -d
+	mr.QueueResponse("abc1234\n", "", nil)                // git rev-parse --short HEAD
+	mr.QueueResponse("main\n", "", nil)                   // git symbolic-ref --short -q HEAD
 
 	changelog := &testutil.MockGenerator{}
 
@@ -881,6 +883,8 @@ func TestRun_GitPushError(t *testing.T) {
 	err := p.Run(t.Context())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "git push")
+	assert.Contains(t, err.Error(), "nothing was pushed: the release commit abc1234 is only on your local main")
+	assert.Equal(t, []string{"tag", "-d", "v1.2.3"}, mr.Calls[5].Args)
 }
 
 // TestRun_DefaultChangelogFile verifies "CHANGELOG.md" is used when ChangelogFile is empty.
@@ -942,13 +946,15 @@ func TestRun_GitPushTagError(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("", "", nil)                         // git tag OK
 	mr.QueueResponse("", "", errors.New("push rejected")) // git push <tag> fails
+	mr.QueueResponse("", "", nil)                         // git tag -d
 
 	cfg := &pipeline.Config{}
 
 	p := pipeline.New(mr, &fakeResolver{result: resolvedResult("v1.2.3")}, cfg, &bytes.Buffer{}, false)
 	err := p.Run(t.Context())
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "git push v1.2.3")
+	assert.Contains(t, err.Error(), "git push")
+	assert.Contains(t, err.Error(), "the tag v1.2.3 was not pushed")
 }
 
 // TestRun_ReleaseNotesError propagates release notes generation failures.
@@ -1007,9 +1013,8 @@ func TestRun_ChangelogNothingToCommit(t *testing.T) {
 	mr.QueueResponse("", "", nil)    // git add
 	mr.QueueResponse("", "", nil)    // git diff --cached --name-only (empty: nothing staged)
 	mr.QueueResponse("1\n", "", nil) // git rev-list --count @{u}..HEAD (unpushed commit)
-	mr.QueueResponse("", "", nil)    // git push origin HEAD
 	mr.QueueResponse("", "", nil)    // git tag
-	mr.QueueResponse("", "", nil)    // git push <tag>
+	mr.QueueResponse("", "", nil)    // git push --atomic HEAD <tag>
 
 	changelog := &testutil.MockGenerator{}
 	platform := &testutil.MockPlatform{PlatformName: "github"}
@@ -1028,13 +1033,12 @@ func TestRun_ChangelogNothingToCommit(t *testing.T) {
 	for _, c := range mr.Calls {
 		require.NotEqual(t, "commit", c.Args[0], "git commit must be skipped when nothing is staged")
 	}
-	require.Len(t, mr.Calls, 6)
+	require.Len(t, mr.Calls, 5)
 	assert.Equal(t, []string{"add", "CHANGELOG.md"}, mr.Calls[0].Args)
 	assert.Equal(t, []string{"diff", "--cached", "--name-only"}, mr.Calls[1].Args)
 	assert.Equal(t, []string{"rev-list", "--count", "@{u}..HEAD"}, mr.Calls[2].Args)
-	assert.Equal(t, []string{"push", "origin", "HEAD"}, mr.Calls[3].Args)
-	assert.Equal(t, []string{"tag", "v1.2.3"}, mr.Calls[4].Args)
-	assert.Equal(t, []string{"push", "origin", "refs/tags/v1.2.3"}, mr.Calls[5].Args)
+	assert.Equal(t, []string{"tag", "v1.2.3"}, mr.Calls[3].Args)
+	assert.Equal(t, []string{"push", "--atomic", "origin", "HEAD", "refs/tags/v1.2.3"}, mr.Calls[4].Args)
 
 	// Still published.
 	require.Len(t, platform.CreateReleaseCalls, 1)

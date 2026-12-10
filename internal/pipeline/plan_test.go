@@ -55,7 +55,7 @@ func TestPlan_FullRelease_ListsEveryActionInOrder(t *testing.T) {
 		{Action: "commit_changelog", Target: "CHANGELOG.md"},
 		{Action: "hook", Point: "pre_tag", Commands: []string{"make check"}},
 		{Action: "tag", Target: "v1.4.0-rc.1"},
-		{Action: "push_tag", Target: "v1.4.0-rc.1"},
+		{Action: "push_tag", Target: "v1.4.0-rc.1", Refs: []string{"HEAD", "refs/tags/v1.4.0-rc.1"}, Atomic: true},
 		{Action: "publish", Target: "github", Notes: true, Assets: true, PreRelease: true},
 		{Action: "hook", Point: "post_release", Target: "github", Commands: []string{"notify github v1.4.0-rc.1"}},
 		{Action: "publish", Target: "gitlab", Notes: true, PreRelease: true},
@@ -74,7 +74,7 @@ func TestPlan_SinglePlatformGeneratesNotesOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []pipeline.PlanStep{
 		{Action: "tag", Target: "v1.0.0"},
-		{Action: "push_tag", Target: "v1.0.0"},
+		{Action: "push_tag", Target: "v1.0.0", Refs: []string{"refs/tags/v1.0.0"}},
 		{Action: "notes"},
 		{Action: "publish", Target: "github", Notes: true},
 	}, plan.Steps)
@@ -96,7 +96,7 @@ func TestPlan_DisabledChangelogNoHooksAndCalVer(t *testing.T) {
 	assert.False(t, plan.PreRelease, "a pre-release shape means nothing outside a SemVer strategy")
 	assert.Equal(t, []pipeline.PlanStep{
 		{Action: "tag", Target: "2026.10.2-0"},
-		{Action: "push_tag", Target: "2026.10.2-0"},
+		{Action: "push_tag", Target: "2026.10.2-0", Refs: []string{"refs/tags/2026.10.2-0"}},
 		{Action: "publish", Target: "github"},
 	}, plan.Steps)
 }

@@ -160,7 +160,7 @@ func (p *ChangelogPipeline) changelogFlow(ctx context.Context, result versioning
 			body = append(body, releaseStep{
 				name: "Commit changelog",
 				exec: func() (string, []string, error) {
-					committed, err := p.git.commitChangelog(append([]string{file()}, stage...), commitMessage(p.cfg.CommitMessage, result.Version), !p.cfg.NoPush, p.cfg.CommitPushOptions)
+					committed, err := p.git.commitChangelog(append([]string{file()}, stage...), commitMessage(p.cfg.CommitMessage, result.Version), !p.cfg.NoPush)
 					if err != nil {
 						return "", nil, fmt.Errorf("committing changelog: %w", err)
 					}
@@ -176,9 +176,12 @@ func (p *ChangelogPipeline) changelogFlow(ctx context.Context, result versioning
 					if p.cfg.NoPush {
 						return "[dry-run] would commit (no push)", nil, nil
 					}
-					return withPushOptions("[dry-run] would commit and push", p.cfg.CommitPushOptions), nil, nil
+					return "[dry-run] would commit", nil, nil
 				},
 			})
+			if !p.cfg.Tag && !p.cfg.NoPush {
+				body = append(body, newPushStep(&p.git, "", true, p.cfg.CommitPushOptions, p.cfg.TagPushOptions))
+			}
 		}
 	}
 
@@ -197,13 +200,7 @@ func (p *ChangelogPipeline) changelogFlow(ctx context.Context, result versioning
 			dry: func() (string, []string, error) { return "[dry-run] would tag", nil, nil },
 		})
 		if !p.cfg.NoPush {
-			body = append(body, releaseStep{
-				name: "Push tag",
-				exec: func() (string, []string, error) { return "", nil, p.git.pushTag(result.Tag, p.cfg.TagPushOptions) },
-				dry: func() (string, []string, error) {
-					return withPushOptions(fmt.Sprintf("[dry-run] would push %s", result.Tag), p.cfg.TagPushOptions), nil, nil
-				},
-			})
+			body = append(body, newPushStep(&p.git, result.Tag, commits, p.cfg.CommitPushOptions, p.cfg.TagPushOptions))
 		}
 		// post_tag fires whether or not the tag was pushed — NoPush changes what "the tag operation
 		// completed" means, not whether it happened.
@@ -218,10 +215,11 @@ func (p *ChangelogPipeline) changelogFlow(ctx context.Context, result versioning
 //  1. Resolve version, then the post_bump hooks
 //  2. If DisableChangelog: print info and return (unless --tag)
 //  3. If Changelog configured: generate changelog
-//  4. If Commit or Tag (and Changelog configured): git add → git commit → git push
-//  5. If Tag: git tag → git push origin <tag>
+//  4. If Commit or Tag (and Changelog configured): git add → git commit
+//  5. If Tag: git tag
+//  6. One push of the commit and the tag, atomic when it can be (ADR-0083)
 //
-// When NoPush is set, both pushes (HEAD and the tag) are skipped — the commit and
+// When NoPush is set, the push is skipped — the commit and
 // tag are created locally only. With a dry-run Pipeline the same steps are rendered instead. ctx is
 // the command's context: Ctrl-C stops the forge requests behind the changelog's pull-request links.
 func (p *ChangelogPipeline) Run(ctx context.Context) error {

@@ -30,7 +30,7 @@ func TestReleaseDryRunJSON_PlansEveryActionAndChangesNothing(t *testing.T) {
 		`{"action":"commit_changelog","target":"CHANGELOG.md"},`+
 		`{"action":"hook","point":"pre_tag","commands":["echo tagging v0.1.0 >> .hooklog"]},`+
 		`{"action":"tag","target":"v0.1.0"},`+
-		`{"action":"push_tag","target":"v0.1.0"},`+
+		`{"action":"push_tag","target":"v0.1.0","refs":["HEAD","refs/tags/v0.1.0"],"atomic":true},`+
 		`{"action":"publish","target":"github","notes":true},`+
 		`{"action":"hook","point":"post_release","target":"github","commands":["echo post github >> .hooklog"]},`+
 		`{"action":"publish","target":"gitlab","notes":true},`+

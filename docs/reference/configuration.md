@@ -254,11 +254,11 @@ Code-hosting platforms heraut talks to. Usually not needed: heraut finds the for
 
 ## `git`
 
-Options for the git commands heraut runs itself: the --push-option values of its two pushes.
+Options for the git commands heraut runs itself: the --push-option values of its release commit and tag pushes.
 
 | Key | Type | Default | Required | Description |
 |---|---|---|---|---|
 | `git.push_options` | object |  |  | --push-option values for heraut's pushes, e.g. commit: \["ci.skip"] to skip the release commit's GitLab pipeline. Under an environment, a missing list keeps the top-level one and \[] clears it. |
-| `git.push_options.commit` | list of string |  |  | Passed to the changelog commit push (git push origin HEAD), in order, e.g. \["ci.skip"] to skip that commit's GitLab pipeline. |
-| `git.push_options.tag` | list of string |  |  | Passed to the tag push (git push origin \<tag\>), in order. Keep ci.skip out of it unless the tag pipeline should not run. |
+| `git.push_options.commit` | list of string |  |  | Passed to the release commit's push, in order, e.g. \["ci.skip"] to skip that commit's GitLab pipeline. Equal to tag: commit and tag go in one atomic push. Different: two pushes, the commit first. |
+| `git.push_options.tag` | list of string |  |  | Passed to the tag's push, in order. Keep ci.skip out of it unless the tag pipeline should not run. Equal to commit: one atomic push of both. |
 <!-- END GENERATED -->

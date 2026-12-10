@@ -236,3 +236,36 @@ func (r *Repo) PushOptions() [][]string {
 	}
 	return pushes
 }
+
+// refuseTagsHook is an update hook: it refuses every tag, so a push that carries one fails there.
+const refuseTagsHook = `#!/bin/sh
+case "$1" in
+refs/tags/*) echo "tags are refused here" >&2; exit 1 ;;
+esac
+exit 0
+`
+
+// RefuseTagPushes makes the bare remote refuse every tag it is sent, through an update hook; the
+// branch updates of a non-atomic push still go through. AllowTagPushes removes it. Call it after
+// AddRemote.
+func (r *Repo) RefuseTagPushes() {
+	r.t.Helper()
+	if err := os.WriteFile(filepath.Join(r.remote, "hooks", "update"), []byte(refuseTagsHook), 0o755); err != nil {
+		r.t.Fatalf("writing the update hook: %v", err)
+	}
+}
+
+// AllowTagPushes removes the hook RefuseTagPushes installed.
+func (r *Repo) AllowTagPushes() {
+	r.t.Helper()
+	if err := os.Remove(filepath.Join(r.remote, "hooks", "update")); err != nil {
+		r.t.Fatalf("removing the update hook: %v", err)
+	}
+}
+
+// DisableAtomicPush makes the bare remote stop advertising atomic pushes, as an older or
+// stricter server would. Call it after AddRemote.
+func (r *Repo) DisableAtomicPush() {
+	r.t.Helper()
+	r.GitRemote("config", "receive.advertiseAtomic", "false")
+}

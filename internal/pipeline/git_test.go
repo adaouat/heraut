@@ -9,25 +9,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestCommitChangelog_StagedCommits verifies the normal path: add stages the file,
-// the staged-check sees a change, and commit + push run. Reports committed=true.
+// TestCommitChangelog_StagedCommits verifies the normal path: add stages the file, the staged-check
+// sees a change, and commit runs. The push is pushRelease's (ADR-0083). Reports committed=true.
 func TestCommitChangelog_StagedCommits(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("", "", nil)               // git add
 	mr.QueueResponse("CHANGELOG.md\n", "", nil) // git diff --cached --name-only (staged)
 	mr.QueueResponse("", "", nil)               // git commit
-	mr.QueueResponse("", "", nil)               // git push
 
 	g := gitHelper{runner: mr}
-	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true, nil)
+	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true)
 	require.NoError(t, err)
 	assert.True(t, committed)
+	assert.True(t, g.branchPending)
 
-	require.Len(t, mr.Calls, 4)
+	require.Len(t, mr.Calls, 3)
 	assert.Equal(t, []string{"add", "CHANGELOG.md"}, mr.Calls[0].Args)
 	assert.Equal(t, []string{"diff", "--cached", "--name-only"}, mr.Calls[1].Args)
 	assert.Equal(t, "commit", mr.Calls[2].Args[0])
-	assert.Equal(t, []string{"push", "origin", "HEAD"}, mr.Calls[3].Args)
 }
 
 // TestCommitChangelog_StagesMultipleFiles verifies that every path in files is staged with a
@@ -38,14 +37,13 @@ func TestCommitChangelog_StagesMultipleFiles(t *testing.T) {
 	mr.QueueResponse("", "", nil)                              // git add
 	mr.QueueResponse("CHANGELOG.md\ncomposer.json\n", "", nil) // git diff --cached --name-only (staged)
 	mr.QueueResponse("", "", nil)                              // git commit
-	mr.QueueResponse("", "", nil)                              // git push
 
 	g := gitHelper{runner: mr}
-	committed, err := g.commitChangelog([]string{"CHANGELOG.md", "composer.json"}, "chore(release): 1.2.3", true, nil)
+	committed, err := g.commitChangelog([]string{"CHANGELOG.md", "composer.json"}, "chore(release): 1.2.3", true)
 	require.NoError(t, err)
 	assert.True(t, committed)
 
-	require.Len(t, mr.Calls, 4)
+	require.Len(t, mr.Calls, 3)
 	assert.Equal(t, []string{"add", "CHANGELOG.md", "composer.json"}, mr.Calls[0].Args)
 }
 
@@ -57,14 +55,13 @@ func TestCommitChangelog_ChangelogUnchangedButStagedFileChanged_StillCommits(t *
 	mr.QueueResponse("", "", nil)                // git add
 	mr.QueueResponse("composer.json\n", "", nil) // git diff --cached --name-only (only composer.json staged)
 	mr.QueueResponse("", "", nil)                // git commit
-	mr.QueueResponse("", "", nil)                // git push
 
 	g := gitHelper{runner: mr}
-	committed, err := g.commitChangelog([]string{"CHANGELOG.md", "composer.json"}, "chore(release): 1.2.3", true, nil)
+	committed, err := g.commitChangelog([]string{"CHANGELOG.md", "composer.json"}, "chore(release): 1.2.3", true)
 	require.NoError(t, err)
 	assert.True(t, committed)
 
-	require.Len(t, mr.Calls, 4)
+	require.Len(t, mr.Calls, 3)
 	assert.Equal(t, []string{"add", "CHANGELOG.md", "composer.json"}, mr.Calls[0].Args)
 }
 
@@ -76,7 +73,7 @@ func TestCommitChangelog_ZeroMatchStagePattern_PropagatesGitAddError(t *testing.
 	mr.QueueResponse("", "", errors.New("fatal: pathspec 'nonexistent.txt' did not match any files"))
 
 	g := gitHelper{runner: mr}
-	committed, err := g.commitChangelog([]string{"CHANGELOG.md", "nonexistent.txt"}, "chore(release): 1.2.3", true, nil)
+	committed, err := g.commitChangelog([]string{"CHANGELOG.md", "nonexistent.txt"}, "chore(release): 1.2.3", true)
 	require.Error(t, err)
 	assert.False(t, committed)
 	assert.Contains(t, err.Error(), "git add")
@@ -95,7 +92,7 @@ func TestCommitChangelog_NothingStagedSkips(t *testing.T) {
 	mr.QueueResponse("", "", nil) // git diff --cached --name-only (empty: nothing staged)
 
 	g := gitHelper{runner: mr}
-	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", false, nil)
+	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", false)
 	require.NoError(t, err)
 	assert.False(t, committed)
 
@@ -104,24 +101,23 @@ func TestCommitChangelog_NothingStagedSkips(t *testing.T) {
 	assert.Equal(t, []string{"diff", "--cached", "--name-only"}, mr.Calls[1].Args)
 }
 
-// TestCommitChangelog_NothingStagedPushesUnpushedCommits covers T360: a retry after a failed push
+// TestCommitChangelog_NothingStagedStillHasACommitToPush covers T360: a retry after a failed push
 // finds the changelog already committed locally, so nothing is staged, but the release commit is
-// still ahead of its upstream — HEAD must be pushed anyway.
-func TestCommitChangelog_NothingStagedPushesUnpushedCommits(t *testing.T) {
+// still ahead of its upstream — the branch must be pushed anyway.
+func TestCommitChangelog_NothingStagedStillHasACommitToPush(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("", "", nil)    // git add
 	mr.QueueResponse("", "", nil)    // git diff --cached --name-only (empty: nothing staged)
 	mr.QueueResponse("1\n", "", nil) // git rev-list --count @{u}..HEAD
-	mr.QueueResponse("", "", nil)    // git push origin HEAD
 
 	g := gitHelper{runner: mr}
-	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true, nil)
+	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true)
 	require.NoError(t, err)
 	assert.False(t, committed)
+	assert.True(t, g.branchPending)
 
-	require.Len(t, mr.Calls, 4)
+	require.Len(t, mr.Calls, 3)
 	assert.Equal(t, []string{"rev-list", "--count", "@{u}..HEAD"}, mr.Calls[2].Args)
-	assert.Equal(t, []string{"push", "origin", "HEAD"}, mr.Calls[3].Args)
 }
 
 // TestCommitChangelog_NothingStagedNothingToPush keeps the pre-T360 behaviour where there is
@@ -129,13 +125,12 @@ func TestCommitChangelog_NothingStagedPushesUnpushedCommits(t *testing.T) {
 // CI checkouts) or a branch without an upstream make `git push origin HEAD` pointless or failing.
 func TestCommitChangelog_NothingStagedNothingToPush(t *testing.T) {
 	tests := []struct {
-		name  string
-		out   string
-		err   error
-		calls int
+		name string
+		out  string
+		err  error
 	}{
-		{"HEAD is already on its upstream", "0\n", nil, 3},
-		{"detached HEAD or no upstream", "", errors.New("fatal: no upstream configured"), 3},
+		{"HEAD is already on its upstream", "0\n", nil},
+		{"detached HEAD or no upstream", "", errors.New("fatal: no upstream configured")},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -145,27 +140,29 @@ func TestCommitChangelog_NothingStagedNothingToPush(t *testing.T) {
 			mr.QueueResponse(tc.out, "", tc.err) // git rev-list --count @{u}..HEAD
 
 			g := gitHelper{runner: mr}
-			committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true, nil)
+			committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true)
 			require.NoError(t, err)
 			assert.False(t, committed)
-			require.Len(t, mr.Calls, tc.calls, "no push attempted")
+			assert.False(t, g.branchPending, "nothing for the branch")
+			require.Len(t, mr.Calls, 3)
 		})
 	}
 }
 
-// TestCommitChangelog_NothingStagedPushError propagates a failed push on the retry path.
-func TestCommitChangelog_NothingStagedPushError(t *testing.T) {
+// TestPushRelease_RetryPushError propagates a failed push on the T360 retry path: the branch alone,
+// no tag (heraut changelog --commit).
+func TestPushRelease_RetryPushError(t *testing.T) {
 	mr := exectest.NewMockRunner()
-	mr.QueueResponse("", "", nil)                              // git add
-	mr.QueueResponse("", "", nil)                              // git diff --cached (nothing staged)
-	mr.QueueResponse("2\n", "", nil)                           // git rev-list --count @{u}..HEAD
-	mr.QueueResponse("", "", errors.New("remote unreachable")) // git push fails
+	unreachable := errors.New("remote unreachable")
+	mr.QueueResponse("", "", unreachable) // git push fails
+	mr.QueueResponse("abc1234\n", "", nil)
+	mr.QueueResponse("main\n", "", nil)
 
-	g := gitHelper{runner: mr}
-	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true, nil)
-	require.Error(t, err)
-	assert.False(t, committed)
+	g := gitHelper{runner: mr, branchPending: true}
+	_, err := g.pushRelease("", nil, nil)
+	require.ErrorIs(t, err, unreachable)
 	assert.Contains(t, err.Error(), "git push")
+	assert.False(t, g.pushed)
 }
 
 // TestCommitChangelog_DiffError propagates a genuine `git diff --cached` failure
@@ -176,7 +173,7 @@ func TestCommitChangelog_DiffError(t *testing.T) {
 	mr.QueueResponse("", "", errors.New("fatal: not a git repo")) // git diff fails
 
 	g := gitHelper{runner: mr}
-	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true, nil)
+	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true)
 	require.Error(t, err)
 	assert.False(t, committed)
 	assert.Contains(t, err.Error(), "git diff --cached")
@@ -187,27 +184,25 @@ func TestCommitChangelog_DiffError(t *testing.T) {
 // TestCommitChangelog_UsesInteractiveRunnerForCommit covers T260 (forge v0.19.0's CmdRunner.
 // Interactive mode): `git commit` is the one call that can trigger a GPG pinentry prompt, so it
 // must run through the interactive runner (stdin/stdout/stderr connected directly to the
-// terminal) when one is configured — every other call (add, diff --cached, push) keeps using the
+// terminal) when one is configured — every other call (add, diff --cached) keeps using the
 // regular, captured-output runner, since Interactive mode returns empty stdout/stderr and those
 // calls depend on what they capture.
 func TestCommitChangelog_UsesInteractiveRunnerForCommit(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("", "", nil)               // git add
 	mr.QueueResponse("CHANGELOG.md\n", "", nil) // git diff --cached --name-only (staged)
-	mr.QueueResponse("", "", nil)               // git push
 
 	interactive := exectest.NewMockRunner()
 	interactive.QueueResponse("", "", nil) // git commit
 
 	g := gitHelper{runner: mr, interactiveRunner: interactive}
-	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true, nil)
+	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true)
 	require.NoError(t, err)
 	assert.True(t, committed)
 
-	require.Len(t, mr.Calls, 3, "add/diff/push go through the regular runner")
+	require.Len(t, mr.Calls, 2, "add/diff go through the regular runner")
 	assert.Equal(t, []string{"add", "CHANGELOG.md"}, mr.Calls[0].Args)
 	assert.Equal(t, []string{"diff", "--cached", "--name-only"}, mr.Calls[1].Args)
-	assert.Equal(t, []string{"push", "origin", "HEAD"}, mr.Calls[2].Args)
 	require.Len(t, interactive.Calls, 1, "commit goes through the interactive runner")
 	assert.Equal(t, "commit", interactive.Calls[0].Args[0])
 }
@@ -221,13 +216,12 @@ func TestCommitChangelog_NoInteractiveRunnerFallsBackToRegular(t *testing.T) {
 	mr.QueueResponse("", "", nil)               // git add
 	mr.QueueResponse("CHANGELOG.md\n", "", nil) // git diff --cached --name-only (staged)
 	mr.QueueResponse("", "", nil)               // git commit
-	mr.QueueResponse("", "", nil)               // git push
 
 	g := gitHelper{runner: mr}
-	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true, nil)
+	committed, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true)
 	require.NoError(t, err)
 	assert.True(t, committed)
-	require.Len(t, mr.Calls, 4)
+	require.Len(t, mr.Calls, 3)
 }
 
 // TestTag_Signed_UsesInteractiveRunner covers T260: `git tag -s` also invokes GPG, so it needs the
@@ -262,7 +256,7 @@ func TestTag_Unsigned_UsesRegularRunner(t *testing.T) {
 	assert.Empty(t, interactive.Calls)
 }
 
-func TestCommitChangelog_PushOptions(t *testing.T) {
+func TestPushRelease_PushOptions(t *testing.T) {
 	tests := []struct {
 		name string
 		opts []string
@@ -281,34 +275,28 @@ func TestCommitChangelog_PushOptions(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			mr := exectest.NewMockRunner()
-			mr.QueueResponse("", "", nil)               // git add
-			mr.QueueResponse("CHANGELOG.md\n", "", nil) // git diff --cached --name-only (staged)
-			mr.QueueResponse("", "", nil)               // git commit
-			mr.QueueResponse("", "", nil)               // git push
+			mr.QueueResponse("", "", nil) // git push
 
-			g := gitHelper{runner: mr}
-			_, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", true, tc.opts)
+			g := gitHelper{runner: mr, branchPending: true}
+			_, err := g.pushRelease("", tc.opts, nil)
 			require.NoError(t, err)
 
-			require.Len(t, mr.Calls, 4)
-			assert.Equal(t, tc.want, mr.Calls[3].Args)
+			require.Len(t, mr.Calls, 1)
+			assert.Equal(t, tc.want, mr.Calls[0].Args)
 		})
 	}
 }
 
-func TestCommitChangelog_PushOptionsWithoutPush(t *testing.T) {
+func TestPushRelease_PushOptionsWithoutPush(t *testing.T) {
 	mr := exectest.NewMockRunner()
-	mr.QueueResponse("", "", nil)               // git add
-	mr.QueueResponse("CHANGELOG.md\n", "", nil) // git diff --cached --name-only (staged)
-	mr.QueueResponse("", "", nil)               // git commit
 
 	g := gitHelper{runner: mr}
-	_, err := g.commitChangelog([]string{"CHANGELOG.md"}, "chore(release): 1.2.3", false, []string{"ci.skip"})
+	_, err := g.pushRelease("", []string{"ci.skip"}, nil)
 	require.NoError(t, err)
-	require.Len(t, mr.Calls, 3, "no push, so the options go nowhere")
+	assert.Empty(t, mr.Calls, "nothing to push, so the options go nowhere")
 }
 
-func TestPushTag_PushOptions(t *testing.T) {
+func TestPushRelease_TagPushOptions(t *testing.T) {
 	tests := []struct {
 		name string
 		opts []string
@@ -324,7 +312,8 @@ func TestPushTag_PushOptions(t *testing.T) {
 			mr.QueueResponse("", "", nil)
 
 			g := gitHelper{runner: mr}
-			require.NoError(t, g.pushTag("v1.2.3", tc.opts))
+			_, err := g.pushRelease("v1.2.3", nil, tc.opts)
+			require.NoError(t, err)
 
 			require.Len(t, mr.Calls, 1)
 			assert.Equal(t, tc.want, mr.Calls[0].Args)
@@ -332,13 +321,15 @@ func TestPushTag_PushOptions(t *testing.T) {
 	}
 }
 
-func TestPushTag_PushOptionsRefusedIsWrapped(t *testing.T) {
+func TestPushRelease_PushOptionsRefusedIsWrapped(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	refused := errors.New("fatal: the receiving end does not support push options")
 	mr.QueueResponse("", "", refused)
+	mr.QueueResponse("", "", nil) // git tag -d
 
 	g := gitHelper{runner: mr}
-	err := g.pushTag("v1.2.3", []string{"ci.skip"})
+	_, err := g.pushRelease("v1.2.3", nil, []string{"ci.skip"})
 	require.ErrorIs(t, err, refused)
-	assert.Contains(t, err.Error(), "git push v1.2.3")
+	assert.Contains(t, err.Error(), "git push")
+	assert.Contains(t, err.Error(), "the tag v1.2.3 was not pushed")
 }
