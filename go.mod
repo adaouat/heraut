@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	charm.land/huh/v2 v2.0.3
 	charm.land/lipgloss/v2 v2.1.1
-	github.com/adaouat/forge v0.20.4
+	github.com/adaouat/forge v0.20.5
 	github.com/google/go-github/v93 v93.0.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/spf13/cobra v1.10.2
