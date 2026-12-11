@@ -53,11 +53,12 @@ Invoke-WebRequest "https://github.com/adaouat/heraut/releases/download/v$Version
 heraut needs `git` on the `PATH` too ([Git for Windows](https://git-scm.com/download/win)). Hooks run
 under `cmd`, not a POSIX shell: see [Run your own steps during a release](guides/release-pipeline-and-hooks.md).
 
-**macOS:** the binaries aren't notarized by Apple yet, so a binary downloaded with a browser is
-quarantined and macOS refuses to run it. Clear the flag once:
+**macOS:** from 1.3.0, the macOS binaries are signed with an Apple Developer ID and notarized by
+Apple, so a binary downloaded with a browser runs straight away. Versions before 1.3.0 aren't: macOS
+refuses to run one downloaded with a browser until you clear its quarantine flag:
 
 ```bash
-xattr -d com.apple.quarantine heraut
+xattr -d com.apple.quarantine heraut   # only for versions before 1.3.0
 ```
 
 ### Check the download
@@ -78,6 +79,16 @@ The binaries are also signed in CI with Sigstore: the release carries a
 ```bash
 gh attestation verify heraut_1.2.3_linux_amd64 --repo adaouat/heraut
 ```
+
+On macOS, check that Apple notarized the binary (1.3.0 and later):
+
+```console
+$ spctl --assess --type install -vv heraut
+heraut: accepted
+source=Notarized Developer ID
+```
+
+The output ends with an `origin=` line naming the Developer ID that signed it.
 
 Each binary also has a software bill of materials next to it (`….sbom.json`).
 

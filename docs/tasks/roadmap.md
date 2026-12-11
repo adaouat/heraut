@@ -4817,7 +4817,7 @@ which the same certificate signs. T321 is not revisited here.
 |-------------------------------------------------------------------------------------|-------------------|---------------------------------------------------------------------------|
 | `perenv.VersionCalculator` interface doesn't cleanly fit both semver and calver     | High — blocks T12 | Prototype with semver first (T10); validate with calver before locking it |
 | GitHub Actions release pipeline + GoReleaser GHCR push requires setup               | Med — blocks T02  | Test release pipeline on a scratch tag early; don't wait until T24        |
-| Self-update on macOS blocked by quarantine / Gatekeeper on downloaded binaries      | Obsolete          | heraut no longer self-updates (ADR-0014 superseded); install.md documents the `xattr` step |
+| Self-update on macOS blocked by quarantine / Gatekeeper on downloaded binaries      | Obsolete          | heraut no longer self-updates (ADR-0014 superseded); the darwin binaries are notarized since v1.3.0 (T570), and install.md keeps the `xattr` step for older versions |
 | `heraut check runtime` needs `git user.name` which may not be set in CI containers  | Low — known issue | Detect the missing config, print an actionable hint, exit non-zero        |
 
 ---
