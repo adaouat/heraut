@@ -18,7 +18,7 @@ concurrency:
 jobs:
   # Lint + test come from forge's shared reusable workflow (ADR-0006).
   ci:
-    uses: adaouat/forge/.github/workflows/go-ci.yml@00b46eed23120db200360a431e26d102ae94ca74 # v0.20.4
+    uses: adaouat/forge/.github/workflows/go-ci.yml@50cb4eab52ac166772e3d245a181d61a46c63c39 # v0.20.5
     with:
       coverage-threshold: 85
 
