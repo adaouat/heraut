@@ -4790,6 +4790,20 @@ Done 2026-12-10, on `main` (not pushed). Decisions in ADR-0083.
 - **Not done.** Lane B (live sandboxes) was not run. Resuming a release left half-pushed by an older
   heraut (commit on the remote, no tag) stays out of scope (ADR-0083).
 
+### Phase 111 — Signed and notarized macOS binaries
+
+#### `[ ]` T570: Developer ID-sign and notarize the darwin binaries
+
+forge v0.20.4's `release-build` signs and notarizes the darwin binaries with goreleaser's
+`notarize.macos` (forge M26, [forge ADR-0019](https://github.com/adaouat/forge/blob/main/docs/adr/0019-release-build-signs-and-notarizes-macos.md)).
+Bump forge, pass the five `MACOS_*` organization secrets to `release-build`, add the block to
+`.goreleaser.yml`, and drop the cask's quarantine-strip hook, the stopgap for the gap T321
+named. **Done when** the next release logs `notarized` for both darwin binaries and a
+browser-downloaded binary reports `source=Notarized Developer ID` under
+`spctl --assess --type execute -vv`. With signed binaries, T321's
+`generate_completions_from_executable` no longer hangs in principle; whether to revisit it is a
+separate decision, not part of this task.
+
 ---
 
 ## Risks and mitigations

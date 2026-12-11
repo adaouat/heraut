@@ -49,6 +49,12 @@ jobs:
         with:
           app: heraut
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          # Developer ID signing + notarization (forge ADR-0019): adaouat organization secrets.
+          macos-sign-p12: ${{ secrets.MACOS_SIGN_P12 }}
+          macos-sign-password: ${{ secrets.MACOS_SIGN_PASSWORD }}
+          macos-notary-issuer-id: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+          macos-notary-key-id: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          macos-notary-key: ${{ secrets.MACOS_NOTARY_KEY }}
 
       # heraut releases itself with the binary it just built, not the bootstrap one
       # release-setup installed.

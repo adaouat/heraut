@@ -79,6 +79,26 @@ sboms:
 release:
   disable: true
 
+# Developer ID signing + notarization of the darwin binaries (forge ADR-0019), on any OS via
+# quill. Runs before archives, SBOMs and checksums, so every artifact covers the signed file.
+# The secrets reach goreleaser through release-build's macos-* inputs; without them (local
+# --snapshot, the goreleaser check in CI) the block is disabled.
+notarize:
+  macos:
+    - enabled: '{{ ne (envOrDefault "MACOS_SIGN_P12" "") "" }}'
+      ids: [heraut]
+      sign:
+        certificate: "{{ .Env.MACOS_SIGN_P12 }}"
+        password: "{{ .Env.MACOS_SIGN_PASSWORD }}"
+      notarize:
+        issuer_id: "{{ .Env.MACOS_NOTARY_ISSUER_ID }}"
+        key_id: "{{ .Env.MACOS_NOTARY_KEY_ID }}"
+        key: "{{ .Env.MACOS_NOTARY_KEY }}"
+        # wait fails the build on a rejection. A timeout only logs, so release-build fails the
+        # release itself unless every darwin binary logged "notarized" (forge ADR-0019).
+        wait: true
+        timeout: 10m
+
 # Homebrew cask. goreleaser is build-only here (--skip=publish, ADR-0018), so it only
 # *generates* dist/homebrew/Casks/heraut.rb — the release workflow pushes it to the tap
 # after `heraut release` uploads the assets. The explicit url.template is required
@@ -86,8 +106,8 @@ release:
 # completions:/manpages: (T323) are the *static* mechanism — pure file references into
 # the `homebrew` archive below, resolved by `brew` itself at install time. They never
 # execute the installed binary, unlike generate_completions_from_executable, which is why
-# they don't hit the Gatekeeper/notarization hang T321 found (see ADR-0013's 2026-09-26
-# note). Do not switch this to `brews:` (Formula) — GoReleaser deprecated and removed it
+# they didn't hit the Gatekeeper hang T321 found on the then-unsigned binaries (see
+# ADR-0013's 2026-09-26 note; T570 signs them). Do not switch this to `brews:` (Formula) — GoReleaser deprecated and removed it
 # in v2.16 in favor of homebrew_casks:, since Cask now covers Linuxbrew too.
 homebrew_casks:
   - repository:
@@ -106,15 +126,3 @@ homebrew_casks:
       fish: completions/heraut.fish
     manpages:
       - manpages/heraut.1.gz
-    # Stopgap until heraut's binaries are Developer ID-signed and notarized (the gap T321
-    # named, and the README's existing Gatekeeper caveat on the "Prebuilt binary" install
-    # path): strips com.apple.quarantine post-install so `heraut` runs immediately instead
-    # of hanging/prompting under Gatekeeper. This bypasses a macOS security check — see
-    # https://goreleaser.com/customization/publish/homebrew_casks/#signing-and-notarizing.
-    # Drop this hook once signing+notarization ships.
-    hooks:
-      post:
-        install_steps: |-
-          on_macos do
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/heraut"]
-          end
