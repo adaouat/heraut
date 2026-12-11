@@ -1,8 +1,8 @@
 # Run your own steps during a release
 
 Hooks run your own commands at fixed points of a release: write the new version into another file,
-build or test before tagging, publish a package after the tag, send a message once the release is
-out.
+build or test before tagging, publish a package or a Docker image after the tag, send a message once
+the release is out.
 
 ```yaml
 hooks:
@@ -134,6 +134,47 @@ hooks:
   `heraut changelog` without `--commit`), the command still runs and its files stay uncommitted,
   with a warning. When no run of the configuration can make that commit, `stage` is a configuration
   error.
+
+## Build and push a Docker image
+
+Build the image in `pre_tag` and push it in `post_tag`:
+
+```yaml
+hooks:
+  pre_tag:
+    - run: "docker build -t registry.example.com/acme/app:{{ .Version }} ."
+  post_tag:
+    - run: "docker push registry.example.com/acme/app:{{ .Version }}"
+```
+
+```console
+$ heraut release --dry-run
+✓ [1/9] Resolve version — v1.4.0
+✓ [2/9] Generate changelog — [dry-run] would write CHANGELOG.md
+✓ [3/9] Commit changelog — [dry-run] would commit
+✓ [4/9] Run pre_tag hooks — [dry-run] would run: docker build -t registry.example.com/acme/app:1.4.0 .
+✓ [5/9] Create tag v1.4.0 — [dry-run] would tag
+✓ [6/9] Push commit and tag — [dry-run] would push HEAD and refs/tags/v1.4.0 atomically
+✓ [7/9] Run post_tag hooks — [dry-run] would run: docker push registry.example.com/acme/app:1.4.0
+✓ [8/9] Generate release notes — [dry-run] would generate
+✓ [9/9] Publish to github — [dry-run] would create release
+```
+
+Each point is there for a reason:
+
+- **The build runs in `pre_tag`.** The version is known and the changelog is committed, but nothing is
+  pushed yet. A failed build stops the run with the remote untouched: fix it and run the same command
+  again.
+- **The push runs in `post_tag`.** The commit and the tag are on the remote by then, so the registry
+  never holds an image for a version the remote refused. It also runs before publishing, so the
+  release page never appears without its image. If the image push fails, the run stops with the tag
+  pushed and no release: [Recover from a failed release](failure-recovery.md) says how to finish.
+- **Not in `pre_release`.** That point runs once per target, so two targets push the image twice. A
+  failing `pre_release` also skips only its own target, so the other target publishes without the
+  image. `post_release` is too late: the release is already out.
+
+Both hooks run on the machine that runs heraut, in the same run, so the image `pre_tag` builds is
+still there when `post_tag` pushes it. In CI, keep them in one job.
 
 ## When a hook fails
 
