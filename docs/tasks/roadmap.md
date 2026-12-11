@@ -4792,7 +4792,7 @@ Done 2026-12-10, on `main` (not pushed). Decisions in ADR-0083.
 
 ### Phase 111 — Signed and notarized macOS binaries
 
-#### `[ ]` T570: Developer ID-sign and notarize the darwin binaries
+#### `[x]` T570: Developer ID-sign and notarize the darwin binaries
 
 forge v0.20.4's `release-build` signs and notarizes the darwin binaries with goreleaser's
 `notarize.macos` (forge M26, [forge ADR-0019](https://github.com/adaouat/forge/blob/main/docs/adr/0019-release-build-signs-and-notarizes-macos.md)).
@@ -4803,6 +4803,11 @@ browser-downloaded binary reports `source=Notarized Developer ID` under
 `spctl --assess --type execute -vv`. With signed binaries, T321's
 `generate_completions_from_executable` no longer hangs in principle; whether to revisit it is a
 separate decision, not part of this task.
+
+**Note:** shipped in v1.3.0 (2026-12-11), built with forge v0.20.5 and Go 1.27.5. The release
+log shows `notarized` for the darwin binaries and forge's *Confirm notarization* step passing;
+notarization took about 20 seconds. The `spctl` check was done on hermes, the family's pilot,
+which the same certificate signs. T321 is not revisited here.
 
 ---
 
