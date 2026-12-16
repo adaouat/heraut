@@ -1,49 +1,53 @@
-# T568 — drop a revert and the commit it reverts within one release
+# T568 — a commit reverted in its own release is marked, and does not bump
 
-Decision record: [ADR-0084](../../adr/0084-a-revert-cancels-the-commit-it-reverts.md). This page is
+Decision record: [ADR-0084](../../adr/0084-a-reverted-commit-is-marked-and-does-not-bump.md). This page is
 the short design for planning.
 
 ## Intent
 
-A feature reverted before it ships should not appear in that release's changelog or release notes,
-and should not set the bump. Both commits disappear; the release reads as if neither happened.
+A reader waiting for a feature or fix should see, in the release notes, that it is missing because it
+was reverted, by whom and where. The version bump should reflect only what shipped.
 
 ## Goals
 
 - Pair git's `Revert`/`Reapply` commits, the skill's `revert:` + `Refs: <sha>`, and a hand-written
   `revert: <header>` with the commit they undo, inside one release's range.
-- The changelog, the release notes and the bump agree, through one shared function.
-- A release that cancels out completely exits 5.
+- A pair adds nothing to the bump; a release made only of pairs exits 5.
+- The reverted commit renders in its usual section with `[**reverted**]` and a `commit.revert` block
+  naming the revert (hash, author, PR); the revert's own line goes.
+- Notes and bump agree, through one shared pairing function.
 
 ## Non-goals
 
-- No config key to keep the pairs (decided: not until someone asks).
-- No new template data or `--json` fields.
+- No config key; template data (`.RevertedBy`) and the overridable block cover customization.
 - Squash-merged revert pull requests, partial reverts, and reverts of merge commits.
 
 ## Anti-goals
 
-- A `fix` or `feat` with a `Refs:` footer must never be dropped as a "revert".
-- A revert of a commit from an earlier release must stay visible.
+- A commit is never treated as a revert because its text says "revert" (`feat: add revert
+  mechanism` stays a feature); a `fix` with `Refs: <sha>` is never a revert.
+- A revert of a commit from an earlier release must stay visible under Revert.
 
 ## Approaches
 
-- Subjects only: no hash needed, but ambiguous. Rejected.
-- **Hash links first (git's body line, `Refs:` footer), exact subject last.** Chosen.
-- Keep both and annotate: still lists a feature that does not ship. Rejected.
-- Option 2 behind a config key: adds a permanent stable key for an edge case. Rejected.
+- Linking: subjects only (ambiguous) vs **hash first, exact subject last** (chosen).
+- Rendering: hide both (reader never learns) / both under Revert (reader looks under Features) /
+  **marked in place, revert folded into the line** (chosen) / any of these behind a key (rejected).
+- Layout: **one line** (chosen; GitHub/GitLab render a continuation line identically) vs two lines.
 
 ## Decided
 
-- Pairing rules, newest first, merge reverts never paired: see ADR-0084 § Decision.
-- Everything cancelled → exit 5 with a message listing the pairs, in every strategy (CalVer included).
-- `--verbose` logs one line per dropped pair.
+See ADR-0084 § Decision: pairing rules, newest first, chains, merge reverts, bump, exit 5 in every
+strategy, the `RevertedBy` field, the marker order (`[**reverted**]` before `[**breaking**]`), the
+`commit.revert` default, contributors, plain text, `--verbose`.
 
 ## Left to the builder
 
-- The function's exact signature and name in `internal/conventionalcommit`.
-- The shared resolver helper's home in `internal/versioning` and how CalVer's count becomes a log
+- The pairing function's signature and name in `internal/conventionalcommit`.
+- The shared resolver helper's home in `internal/versioning`, and how CalVer's count becomes a log
   read.
-- Docs to update: Specs 02 (revert note), 03 (exit 5 condition), 04 (bump), 05 (classification);
-  the changelog-content page, the commit-conventions guide, the exit-codes reference, the skill if
-  its wording needs it; `mise run docs:gen`.
+- Making sure enrichment still resolves the revert commit's author and PR though it is not rendered
+  on its own line.
+- Docs: Specs 02 (revert note), 03 (exit 5 condition), 04 (bump), 05 (classification, template data,
+  blocks); the changelog-content and templates user pages, the commit-conventions guide, the
+  exit-codes reference, the skill if needed; `mise run docs:gen`.
