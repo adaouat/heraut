@@ -110,6 +110,19 @@ func TestAllRevertedError(t *testing.T) {
 		assert.NoError(t, c.AllRevertedError("v1.0.0"))
 	})
 
+	t.Run("merge and fixup commits do not hide the pair", func(t *testing.T) {
+		mr := exectest.NewMockRunner()
+		mr.QueueResponse(
+			logRecord(hashFix, "Merge pull request #13 from acme/revert-12")+"\n"+
+				logRecord("ddddddd4444444444444444444444444444444dd", "fixup! feat: x")+"\n"+pairOnly, "", nil)
+		c, err := versioning.CommitsSince(mr, "v1.0.0")
+		require.NoError(t, err)
+
+		got := c.AllRevertedError("v1.0.0")
+		require.ErrorIs(t, got, versioning.ErrNothingToRelease)
+		assert.Equal(t, "no releasable commits since v1.0.0: every commit since then is reverted in the same release\n  - feat: x (aaaaaaa), reverted by bbbbbbb", got.Error())
+	})
+
 	t.Run("no commits", func(t *testing.T) {
 		mr := exectest.NewMockRunner()
 		mr.QueueResponse("", "", nil)

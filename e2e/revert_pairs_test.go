@@ -129,3 +129,27 @@ func TestRevertPairs_CalVerOnlyAPair(t *testing.T) {
 	assert.Contains(t, out, "no releasable commits since 2026.10.0: every commit since then is reverted in the same release")
 	assert.Contains(t, out, "- feat: add flowers ("+short(feat)+"), reverted by "+short(rev))
 }
+
+func TestRevertPairs_OnlyAPairBehindMergeCommits(t *testing.T) {
+	bin := harness.Binary(t)
+	r := harness.NewRepo(t)
+	r.WriteConfig(revertPairsCfg)
+	r.Commit("feat: first")
+	r.Tag("v1.0.0")
+	r.Checkout("add-flowers")
+	feat := changeFile(r, "flowers.txt", "feat: add flowers")
+	r.Switch("main")
+	r.Git("merge", "-q", "--no-ff", "-m", "Merge pull request #12 from acme/add-flowers", "add-flowers")
+	r.Checkout("revert-flowers")
+	r.Git("revert", "--no-edit", feat)
+	rev := r.Git("rev-parse", "HEAD")
+	r.Switch("main")
+	r.Git("merge", "-q", "--no-ff", "-m", "Merge pull request #13 from acme/revert-flowers", "revert-flowers")
+
+	res := r.Run(bin, nil, "version", "next")
+
+	require.Equal(t, exitNothingToRelease, res.ExitCode, "stdout:\n%s\nstderr:\n%s", res.Stdout, res.Stderr)
+	out := normalize(res.Stdout + " " + res.Stderr)
+	assert.Contains(t, out, "no releasable commits since v1.0.0: every commit since then is reverted in the same release")
+	assert.Contains(t, out, "- feat: add flowers ("+short(feat)+"), reverted by "+short(rev))
+}

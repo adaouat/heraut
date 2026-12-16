@@ -62,11 +62,16 @@ func CommitsSince(runner port.Runner, ref string) (Commits, error) {
 	return c, nil
 }
 
-// AllRevertedError is the "nothing to release" error for a range whose every commit is paired; nil
-// otherwise, including for an empty range.
+// AllRevertedError is the "nothing to release" error for a range whose every commit is paired, apart
+// from merge and fixup commits (changelogs skip those); nil otherwise, including for an empty range.
 func (c Commits) AllRevertedError(ref string) error {
-	if c.Total == 0 || len(c.Messages) > 0 {
+	if c.Total == 0 || len(c.pairs) == 0 {
 		return nil
+	}
+	for _, m := range c.Messages {
+		if !conventionalcommit.IsMergeCommit(m) && !conventionalcommit.IsFixupCommit(m) {
+			return nil
+		}
 	}
 	lines := make([]string, len(c.pairs))
 	for i, p := range c.pairs {
