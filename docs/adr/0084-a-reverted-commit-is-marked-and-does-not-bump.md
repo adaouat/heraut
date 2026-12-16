@@ -1,6 +1,6 @@
 # ADR-0084: A commit reverted in its own release is marked, and does not bump
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-16
 - **Deciders**: bchatard
 
@@ -83,8 +83,9 @@ revert; the revert is not rendered on its own line.**
 - **Newest first.** Reverts are resolved from the newest commit back, and a link to a commit already
   paired is ignored, so a second revert of the same commit renders under Revert as today. For A,
   `Revert A`, `Reapply A`, the reapply pairs with the revert: A shipped and renders unmarked, and the
-  revert and the reapply are not rendered. When a chain ends with a revert, A is marked as reverted
-  by that last revert.
+  revert and the reapply are not rendered. A pair whose reverted commit is itself a revert is never
+  rendered. When a chain ends with a revert, A is marked as reverted by the revert that first undid
+  it, and the later reapply and revert pair with each other.
 - **Merge reverts are not paired.** git writes `This reverts commit <sha>, reversing changes made to
   <sha>.` for `git revert -m`. Marking the merge commit would say nothing about the commits it
   brought in, so such a revert renders under Revert as today.
@@ -130,7 +131,8 @@ revert; the revert is not rendered on its own line.**
   before. The revert's author appears on the line and counts as a contributor. Commit statistics
   still count every commit of the range.
 - **Plain text.** `heraut notes --format text` keeps the marker as `[reverted]` and the block's text.
-- **Verbose.** With `--verbose`, each pair is logged as one line naming both commits.
+- **No separate log.** The marked lines and the exit-5 message already name each pair; no verbose
+  line is added, so the generator needs no logger.
 
 ## Consequences
 

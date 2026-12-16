@@ -39,7 +39,7 @@ was reverted, by whom and where. The version bump should reflect only what shipp
 
 See ADR-0084 § Decision: pairing rules, newest first, chains, merge reverts, bump, exit 5 in every
 strategy, the `RevertedBy` field, the marker order (`[**reverted**]` before `[**breaking**]`), the
-`commit.revert` default, contributors, plain text, `--verbose`.
+`commit.revert` default, contributors, plain text; no verbose log line.
 
 ## Left to the builder
 
