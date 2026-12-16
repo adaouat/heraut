@@ -48,6 +48,9 @@ func renderedCommits(commits []rawCommit, groups []group) []rawCommit {
 	for _, g := range groups {
 		for _, pc := range g.commits {
 			shown[pc.raw.Hash] = true
+			if pc.revertedBy != nil {
+				shown[pc.revertedBy.Hash] = true
+			}
 		}
 	}
 	out := make([]rawCommit, 0, len(commits))

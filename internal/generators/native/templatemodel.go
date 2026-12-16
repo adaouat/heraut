@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/adaouat/heraut/internal/config"
+	"github.com/adaouat/heraut/internal/conventionalcommit"
 	"github.com/adaouat/heraut/internal/port"
 )
 
@@ -61,6 +62,7 @@ type tplCommit struct {
 	PR          *tplPR // nil when the commit has no associated PR/MR
 	Tickets     []tplLink
 	Footers     []tplFooter
+	RevertedBy  *tplCommit // the commit that reverted this one in the release; nil when none did
 }
 
 // tplPR is a commit's associated pull/merge request. All fields are remote-only (empty offline).
@@ -171,6 +173,20 @@ func buildRelease(
 // rendering.trailers set (ADR-0057), keyed by lowercased token; a footer matching a Hide rule
 // is dropped from the result, and every other footer's Line is resolved via resolveFooterLine.
 func buildCommit(pc parsedCommit, cuBase string, tickets []config.Ticket, enrichment map[string]PullRequest, trailerRules map[string]config.FooterRule) (tplCommit, error) {
+	c, err := buildCommitFields(pc, cuBase, tickets, enrichment, trailerRules)
+	if err != nil || pc.revertedBy == nil {
+		return c, err
+	}
+	parsed, _ := conventionalcommit.Parse(commitMessage(*pc.revertedBy))
+	rev, err := buildCommitFields(parsedCommit{raw: *pc.revertedBy, parsed: parsed}, cuBase, tickets, enrichment, trailerRules)
+	if err != nil {
+		return tplCommit{}, err
+	}
+	c.RevertedBy = &rev
+	return c, nil
+}
+
+func buildCommitFields(pc parsedCommit, cuBase string, tickets []config.Ticket, enrichment map[string]PullRequest, trailerRules map[string]config.FooterRule) (tplCommit, error) {
 	scope, breaking, desc := commitLineDetails(pc)
 	shortHash := pc.raw.Hash
 	if len(shortHash) > 7 {

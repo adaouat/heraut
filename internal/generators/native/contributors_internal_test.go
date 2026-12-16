@@ -220,3 +220,15 @@ func TestCollectContributors_OneEntryPerHandle(t *testing.T) {
 		})
 	}
 }
+
+// A revert folded into its reverted commit's line is shown, so its author counts.
+func TestRenderedCommits_IncludesRevert(t *testing.T) {
+	all := []rawCommit{{Hash: "aaa"}, {Hash: "bbb"}, {Hash: "ccc"}}
+	groups := []group{{commits: []parsedCommit{{raw: rawCommit{Hash: "aaa"}, revertedBy: &rawCommit{Hash: "bbb"}}}}}
+
+	got := renderedCommits(all, groups)
+
+	require.Len(t, got, 2)
+	assert.Equal(t, "aaa", got[0].Hash)
+	assert.Equal(t, "bbb", got[1].Hash)
+}

@@ -424,6 +424,10 @@
                   "type": "string",
                   "description": "One ticket link within a commit line (called once per match from the commit.message block). Default: '([TICKET](url))'."
                 },
+                "revert": {
+                  "type": "string",
+                  "description": "The note a reverted commit's line ends with, rendered against the reverting commit (called from the commit.message block). Default: '(reverted in [hash](url) by @author in [#PR](url))'."
+                },
                 "contributor": {
                   "type": "string",
                   "description": "One entry in the New Contributors block for a first-time contributor."

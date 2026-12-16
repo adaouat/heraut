@@ -103,3 +103,31 @@ func TestNativeGenerator_RealRepo_ReleaseNotes(t *testing.T) {
 	assert.Contains(t, out, "Commit Statistics")
 	assert.Contains(t, out, "commit(s) contributed to the release.")
 }
+
+// A `git revert` of a commit in the same release marks that commit instead of listing the revert.
+func TestNativeGenerator_RealRepo_RevertedCommitIsMarked(t *testing.T) {
+	gitFixture(t)
+	require.NoError(t, os.WriteFile("flowers.txt", []byte("flowers\n"), 0o600))
+	for _, args := range [][]string{
+		{"add", "flowers.txt"},
+		{"commit", "-m", "feat(ui): add more flowers"},
+		{"revert", "--no-edit", "HEAD"},
+	} {
+		cmd := exec.Command("git", args...)
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Test", "GIT_AUTHOR_EMAIL=test@example.com",
+			"GIT_COMMITTER_NAME=Test", "GIT_COMMITTER_EMAIL=test@example.com",
+			"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null",
+		)
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	g := native.New(execadapter.New(false, false), &config.ContentDriver{}, native.ModeChangelog)
+
+	out, err := g.Generate(t.Context(), "v0.2.0", nil)
+	require.NoError(t, err)
+
+	assert.Contains(t, out, "[**reverted**] Add more flowers")
+	assert.Contains(t, out, "(reverted in ")
+	assert.NotContains(t, out, `Revert "feat(ui): add more flowers"`)
+}

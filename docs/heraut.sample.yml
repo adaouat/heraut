@@ -295,10 +295,11 @@ versioning:
 #   # unset blocks keep their
 #   # built-in. Document-level (fire once per document, no nesting): title, subtitle, footer.
 #   # Release-cadence (nest under release:): section, group, contributors, stats, footer.
-#   # Commit-cadence (nest under commit:): message, ticket, contributor, trailers. Plus the
+#   # Commit-cadence (nest under commit:): message, ticket, revert, contributor, trailers. Plus the
 #   # structural changelog / release_notes roots for whole-document control. commit.ticket renders
 #   # one commits.tickets match within a commit line — override it alone to restyle ticket links
-#   # without restating "commit.message". title/subtitle/footer execute against .Heraut's own
+#   # without restating "commit.message". commit.revert renders the note a reverted commit's
+#   # line ends with, against the reverting commit. title/subtitle/footer execute against .Heraut's own
 #   # fields directly (.Version .URL .GeneratedAt) — not the full release data, and not
 #   # .Heraut.Version like every other block (including release.footer). footer defaults to a
 #   # heraut credit line with version + timestamp; release.footer (per-release, unlike footer)

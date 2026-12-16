@@ -12,6 +12,8 @@ import (
 type parsedCommit struct {
 	raw    rawCommit
 	parsed *conventionalcommit.Commit
+	// revertedBy is the commit that reverted this one in the same release; nil when none did.
+	revertedBy *rawCommit
 }
 
 // group is one classified commit bucket produced by groupCommits for rendering. Groups are
@@ -47,10 +49,15 @@ func groupCommits(commits []rawCommit, userTypes []config.TypeRule, userExcludes
 	typeIndex := buildTypeIndex(config.EffectiveTypes(userTypes))
 	excluded := config.NewExcludeMatcher(config.EffectiveExcludes(userExcludes))
 
+	hidden, revertedBy := pairRevertedCommits(commits)
+
 	byName := make(map[string]int)
 	var groups []group
 
 	for _, raw := range commits {
+		if hidden[raw.Hash] {
+			continue
+		}
 		msg := commitMessage(raw)
 		if conventionalcommit.IsMergeCommit(msg) || conventionalcommit.IsFixupCommit(msg) {
 			continue
@@ -62,7 +69,7 @@ func groupCommits(commits []rawCommit, userTypes []config.TypeRule, userExcludes
 		}
 
 		name, order := classify(parsed, typeIndex)
-		pc := parsedCommit{raw: raw, parsed: parsed}
+		pc := parsedCommit{raw: raw, parsed: parsed, revertedBy: revertedBy[raw.Hash]}
 		if idx, ok := byName[name]; ok {
 			groups[idx].commits = append(groups[idx].commits, pc)
 		} else {
@@ -76,6 +83,31 @@ func groupCommits(commits []rawCommit, userTypes []config.TypeRule, userExcludes
 		sortWithinGroup(groups[i].commits)
 	}
 	return groups
+}
+
+// pairRevertedCommits pairs reverts with the commits they undo over every collected commit, before
+// merge, fixup and excludes filtering, so an excluded revert still marks its target. It returns the
+// hashes to leave out (each revert, plus the reverted side of a re-applied pair, which cancels out)
+// and, per reverted commit, the revert to fold into its line.
+func pairRevertedCommits(commits []rawCommit) (hidden map[string]bool, revertedBy map[string]*rawCommit) {
+	msgs := make([]conventionalcommit.Message, len(commits))
+	byHash := make(map[string]*rawCommit, len(commits))
+	for i := range commits {
+		msgs[i] = conventionalcommit.Message{Hash: commits[i].Hash, Text: commitMessage(commits[i])}
+		byHash[commits[i].Hash] = &commits[i]
+	}
+	hidden = make(map[string]bool)
+	revertedBy = make(map[string]*rawCommit)
+	for _, p := range conventionalcommit.PairReverts(msgs) {
+		hidden[p.Revert] = true
+		if p.Reapply {
+			hidden[p.Reverted] = true
+			continue
+		}
+		revert := *byHash[p.Revert]
+		revertedBy[p.Reverted] = &revert
+	}
+	return hidden, revertedBy
 }
 
 type typeInfo struct {
@@ -171,6 +203,11 @@ func overlayAuthorHandles(groups []group, authors map[string]string) {
 		for ci := range groups[gi].commits {
 			if h, ok := authors[groups[gi].commits[ci].raw.Hash]; ok {
 				groups[gi].commits[ci].raw.AuthorHandle = h
+			}
+			if rb := groups[gi].commits[ci].revertedBy; rb != nil {
+				if h, ok := authors[rb.Hash]; ok {
+					rb.AuthorHandle = h
+				}
 			}
 		}
 	}

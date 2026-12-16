@@ -40,7 +40,7 @@ type statsTicketLink struct {
 // no release heading and a commit line without hash, author or PR reference.
 var notesDefaultBlocks = map[string]string{
 	"release.section": "",
-	"commit.message":  `- {{ if .Scope }}*({{ .Scope }})* {{ end }}{{ if .Breaking }}[**breaking**] {{ end }}{{ .Description }}{{ range .Tickets }} {{ template "commit.ticket" . }}{{ end }}`,
+	"commit.message":  `- {{ if .Scope }}*({{ .Scope }})* {{ end }}{{ if .RevertedBy }}[**reverted**] {{ end }}{{ if .Breaking }}[**breaking**] {{ end }}{{ .Description }}{{ range .Tickets }} {{ template "commit.ticket" . }}{{ end }}`,
 }
 
 func renderNotesSection(version, previousVersion string, releaseDate time.Time, groups []group, lc *port.LinkContext, tickets []config.Ticket, typesHeadingLevel int, enrichment map[string]PullRequest, heraut tplHeraut, snippets map[string]string, templateFile string, trailerRules map[string]config.FooterRule) (string, error) {

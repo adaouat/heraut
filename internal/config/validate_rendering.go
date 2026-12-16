@@ -107,11 +107,11 @@ var validTemplateBlocks = map[string]bool{
 	"title": true, "subtitle": true, "footer": true,
 	"release.section": true, "release.group": true, "release.contributors": true,
 	"release.stats": true, "release.footer": true,
-	"commit.message": true, "commit.ticket": true, "commit.contributor": true,
+	"commit.message": true, "commit.revert": true, "commit.ticket": true, "commit.contributor": true,
 	"changelog": true, "release_notes": true,
 }
 
-const validTemplateBlocksHint = "valid blocks: changelog, commit.contributor, commit.message, commit.ticket, footer, release.contributors, release.footer, release.group, release.section, release.stats, release_notes, subtitle, title"
+const validTemplateBlocksHint = "valid blocks: changelog, commit.contributor, commit.message, commit.revert, commit.ticket, footer, release.contributors, release.footer, release.group, release.section, release.stats, release_notes, subtitle, title"
 
 func validateTemplateSnippets(snippets map[string]string, pathPrefix string) []ValidationError {
 	var errs []ValidationError

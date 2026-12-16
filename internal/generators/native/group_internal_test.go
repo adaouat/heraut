@@ -1,6 +1,7 @@
 package native
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -327,4 +328,86 @@ func TestGroupCommits_SecurityTypeIsConfigurable(t *testing.T) {
 	removed := groupCommits([]rawCommit{commit}, []config.TypeRule{{Name: "security", Remove: true}}, nil)
 	require.Len(t, removed, 1)
 	assert.Equal(t, "💼 Other", removed[0].name)
+}
+
+func fullHash(c string) string { return strings.Repeat(c, 40) }
+
+// TestGroupCommits_RevertPairs: a revert and the commit it undoes are paired before any
+// filtering — the revert is folded into the reverted commit's line, and a re-applied revert
+// cancels both.
+func TestGroupCommits_RevertPairs(t *testing.T) {
+	a, r, b := fullHash("a"), fullHash("b"), fullHash("c")
+	gitRevert := func(hash, subject, target string) rawCommit {
+		return rc(hash, `Revert "`+subject+`"`, "This reverts commit "+target+".")
+	}
+	tests := []struct {
+		name     string
+		commits  []rawCommit
+		excludes []config.Exclude
+		want     map[string][]string // group name -> hashes
+		marked   map[string]string   // reverted hash -> revert hash
+	}{
+		{
+			name:    "git revert marks the feat and hides the revert",
+			commits: []rawCommit{rc(a, "feat: add flowers", ""), gitRevert(r, "feat: add flowers", a)},
+			want:    map[string][]string{"🚀 Features": {a}},
+			marked:  map[string]string{a: r},
+		},
+		{
+			name: "reapply cancels the whole chain",
+			commits: []rawCommit{
+				rc(a, "feat: add flowers", ""),
+				gitRevert(r, "feat: add flowers", a),
+				gitRevert(b, `Revert "feat: add flowers"`, r),
+			},
+			want:   map[string][]string{"🚀 Features": {a}},
+			marked: map[string]string{},
+		},
+		{
+			name:    "revert of a commit outside the range stays visible",
+			commits: []rawCommit{gitRevert(r, "feat: old", fullHash("9"))},
+			want:    map[string][]string{"◀️ Revert": {r}},
+			marked:  map[string]string{},
+		},
+		{
+			name:     "excluded revert still marks the feat",
+			commits:  []rawCommit{rc(a, "feat: add flowers", ""), gitRevert(r, "feat: add flowers", a)},
+			excludes: []config.Exclude{{Regex: "^Revert "}},
+			want:     map[string][]string{"🚀 Features": {a}},
+			marked:   map[string]string{a: r},
+		},
+		{
+			name:     "excluded reverted commit renders nothing",
+			commits:  []rawCommit{rc(a, "feat: add flowers", ""), gitRevert(r, "feat: add flowers", a)},
+			excludes: []config.Exclude{{Type: "feat"}},
+			want:     map[string][]string{},
+			marked:   map[string]string{},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			groups := groupCommits(tc.commits, nil, tc.excludes)
+			got := map[string][]string{}
+			marked := map[string]string{}
+			for _, g := range groups {
+				for _, c := range g.commits {
+					got[g.name] = append(got[g.name], c.raw.Hash)
+					if c.revertedBy != nil {
+						marked[c.raw.Hash] = c.revertedBy.Hash
+					}
+				}
+			}
+			assert.Equal(t, tc.want, got)
+			assert.Equal(t, tc.marked, marked)
+		})
+	}
+}
+
+func TestOverlayAuthorHandles_RevertedBy(t *testing.T) {
+	pcm := parsedFrom("aaaaaaa", "feat: x")
+	pcm.revertedBy = &rawCommit{Hash: "bbbbbbb"}
+	groups := []group{{name: "🚀 Features", commits: []parsedCommit{pcm}}}
+	overlayAuthorHandles(groups, map[string]string{"aaaaaaa": "ada", "bbbbbbb": "grace"})
+	assert.Equal(t, "ada", groups[0].commits[0].raw.AuthorHandle)
+	assert.Equal(t, "grace", groups[0].commits[0].revertedBy.AuthorHandle)
 }

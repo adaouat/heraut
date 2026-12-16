@@ -13,6 +13,7 @@ func TestPlainText(t *testing.T) {
 		{"heading is a plain line", "### Features\n\n- a", "Features\n\n- a"},
 		{"scope emphasis", "- *(auth)* Add login", "- (auth) Add login"},
 		{"breaking marker keeps the brackets", "- [**breaking**] Drop v1", "- [breaking] Drop v1"},
+		{"reverted marker keeps the brackets", "- [**reverted**] Add x - abc1234 (reverted in def5678)", "- [reverted] Add x - abc1234 (reverted in def5678)"},
 		{"link keeps its text only", "- Fix ([PROJ-12](https://example.com/PROJ-12))", "- Fix (PROJ-12)"},
 		{"code span loses its backticks", "- Add `--force` flag", "- Add --force flag"},
 		{"intraword underscore is untouched", "- Handle snake_case keys", "- Handle snake_case keys"},

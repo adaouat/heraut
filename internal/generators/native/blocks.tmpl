@@ -1,6 +1,7 @@
 {{define "release.group"}}{{ .HeadingPrefix }} {{ .Name }}{{end}}
 {{define "commit.ticket"}}([{{ .Text }}]({{ .Href }})){{end}}
-{{define "commit.message"}}- {{ if .Scope }}*({{ .Scope }})* {{ end }}{{ if .Breaking }}[**breaking**] {{ end }}{{ .Description }} - {{ if .CommitURL }}([{{ .ShortHash }}]({{ .CommitURL }})){{ else }}{{ .ShortHash }}{{ end }}{{ if .Author.Username }} by @{{ .Author.Username }}{{ end }}{{ if .PR }}{{ if .PR.Number }} in [{{ .PR.Ref }}]({{ .PR.URL }}){{ end }}{{ end }}{{ range .Tickets }} {{ template "commit.ticket" . }}{{ end }}{{end}}
+{{define "commit.revert"}}(reverted in {{ if .CommitURL }}[{{ .ShortHash }}]({{ .CommitURL }}){{ else }}{{ .ShortHash }}{{ end }}{{ if .Author.Username }} by @{{ .Author.Username }}{{ end }}{{ if .PR }}{{ if .PR.Number }} in [{{ .PR.Ref }}]({{ .PR.URL }}){{ end }}{{ end }}){{end}}
+{{define "commit.message"}}- {{ if .Scope }}*({{ .Scope }})* {{ end }}{{ if .RevertedBy }}[**reverted**] {{ end }}{{ if .Breaking }}[**breaking**] {{ end }}{{ .Description }} - {{ if .CommitURL }}([{{ .ShortHash }}]({{ .CommitURL }})){{ else }}{{ .ShortHash }}{{ end }}{{ if .Author.Username }} by @{{ .Author.Username }}{{ end }}{{ if .PR }}{{ if .PR.Number }} in [{{ .PR.Ref }}]({{ .PR.URL }}){{ end }}{{ end }}{{ range .Tickets }} {{ template "commit.ticket" . }}{{ end }}{{ if .RevertedBy }} {{ template "commit.revert" .RevertedBy }}{{ end }}{{end}}
 {{define "commit.contributor"}}* @{{ .Author.Username }} made their first contribution{{ if .PRs }} in {{ range $i, $pr := .PRs }}{{ if $i }}, {{ end }}[{{ $pr.Ref }}]({{ $pr.URL }}){{ end }}{{ end }}{{end}}
 {{define "release.contributors"}}{{ .HeadingPrefix }} New Contributors ❤️
 {{ range .Contributors }}{{ template "commit.contributor" . }}

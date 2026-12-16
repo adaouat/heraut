@@ -3,6 +3,7 @@ package native
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -736,4 +737,63 @@ func TestRenderReleaseNotes_MultiPRContributor_Golden(t *testing.T) {
 	writeGolden(t, golden, got)
 	want := readGolden(t, golden)
 	assert.Equal(t, want, got)
+}
+
+func revertedGroups(t *testing.T) []group {
+	t.Helper()
+	feat := parsedFrom(strings.Repeat("a", 40), "feat(ui): add more flowers")
+	feat.raw.AuthorHandle = "ada"
+	rev := rawCommit{Hash: strings.Repeat("d", 40), Subject: `Revert "feat(ui): add more flowers"`, AuthorHandle: "grace", Date: fixedDate1}
+	feat.revertedBy = &rev
+	return []group{{name: "🚀 Features", commits: []parsedCommit{feat}}}
+}
+
+func renderReverted(t *testing.T, groups []group, lc *port.LinkContext, enrichment map[string]PullRequest, snippets map[string]string) string {
+	t.Helper()
+	got, err := renderChangelogSection("v2.0.0", "v1.9.9", fixedDate1, groups, lc, nil, "", 3, enrichment, tplHeraut{}, snippets, "", nil)
+	require.NoError(t, err)
+	return got
+}
+
+func TestRenderChangelogSection_RevertedCommit(t *testing.T) {
+	a, d := strings.Repeat("a", 40), strings.Repeat("d", 40)
+	prs := map[string]PullRequest{a: {Number: 12, URL: "https://github.com/acme/widget/pull/12"}, d: {Number: 15, URL: "https://github.com/acme/widget/pull/15"}}
+
+	t.Run("linked", func(t *testing.T) {
+		got := renderReverted(t, revertedGroups(t), githubLC, prs, nil)
+		assert.Contains(t, got, "- *(ui)* [**reverted**] Add more flowers - ([aaaaaaa](https://github.com/acme/widget/commit/"+a+")) by @ada in [#12](https://github.com/acme/widget/pull/12) (reverted in [ddddddd](https://github.com/acme/widget/commit/"+d+") by @grace in [#15](https://github.com/acme/widget/pull/15))")
+	})
+	t.Run("offline", func(t *testing.T) {
+		groups := revertedGroups(t)
+		groups[0].commits[0].raw.AuthorHandle = ""
+		groups[0].commits[0].revertedBy.AuthorHandle = ""
+		got := renderReverted(t, groups, nil, nil, nil)
+		assert.Contains(t, got, "- *(ui)* [**reverted**] Add more flowers - aaaaaaa (reverted in ddddddd)")
+	})
+	t.Run("breaking", func(t *testing.T) {
+		groups := revertedGroups(t)
+		groups[0].commits[0] = parsedFrom(a, "feat(ui)!: add more flowers")
+		groups[0].commits[0].revertedBy = &rawCommit{Hash: d, Date: fixedDate1}
+		got := renderReverted(t, groups, nil, nil, nil)
+		assert.Contains(t, got, "[**reverted**] [**breaking**] Add more flowers")
+	})
+}
+
+func TestRenderChangelogSection_RevertBlockOverride(t *testing.T) {
+	got := renderReverted(t, revertedGroups(t), nil, nil, map[string]string{"commit.revert": "↩ {{ .ShortHash }}"})
+	assert.Contains(t, got, " ↩ ddddddd")
+	assert.NotContains(t, got, "(reverted in")
+}
+
+func TestRenderChangelogSection_RevertedWithCustomCommitMessage(t *testing.T) {
+	got := renderReverted(t, revertedGroups(t), nil, nil, map[string]string{"commit.message": "* {{ .Description }}"})
+	assert.Contains(t, got, "* Add more flowers")
+	assert.NotContains(t, got, "reverted")
+}
+
+func TestRenderNotesSection_RevertedMarkerOnly(t *testing.T) {
+	got, err := renderNotesSection("v2.0.0", "v1.9.9", fixedDate1, revertedGroups(t), nil, nil, 3, nil, tplHeraut{}, nil, "", nil)
+	require.NoError(t, err)
+	assert.Contains(t, got, "- *(ui)* [**reverted**] Add more flowers")
+	assert.NotContains(t, got, "reverted in")
 }

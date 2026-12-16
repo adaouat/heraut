@@ -965,6 +965,19 @@ rendering:
 	assert.Empty(t, config.Validate(cfg))
 }
 
+func TestValidate_RenderingTemplatesRevertValid(t *testing.T) {
+	cfg := mustLoad(t, `
+version: "1"
+versioning:
+  strategy: semver
+rendering:
+  templates:
+    commit:
+      revert: "undone in {{ .ShortHash }}"
+`)
+	assert.Empty(t, config.Validate(cfg))
+}
+
 func TestValidate_RenderingTemplatesTitleSubtitleValid(t *testing.T) {
 	cfg := mustLoad(t, `
 version: "1"

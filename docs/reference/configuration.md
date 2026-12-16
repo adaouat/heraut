@@ -206,6 +206,7 @@ Shapes the changelog and release notes: template snippets that replace the built
 | `rendering.templates.commit` | object |  |  | Blocks used once per commit: the commit line, its ticket links and the new-contributor entries, plus trailers, which sets how footer lines such as Co-authored-by render. |
 | `rendering.templates.commit.message` | string |  |  | One commit line: description, scope, breaking marker, hash link, 'by @author', PR/MR reference, ticket links. |
 | `rendering.templates.commit.ticket` | string |  |  | One ticket link within a commit line (called once per match from the commit.message block). Default: '(\[TICKET](url))'. |
+| `rendering.templates.commit.revert` | string |  |  | The note a reverted commit's line ends with, rendered against the reverting commit (called from the commit.message block). Default: '(reverted in \[hash](url) by @author in \[#PR](url))'. |
 | `rendering.templates.commit.contributor` | string |  |  | One entry in the New Contributors block for a first-time contributor. |
 | `rendering.templates.commit.trailers` | list of objects |  |  | How commit footer trailers render, by token (e.g. Co-authored-by): a template for the line, or hide to drop it. Merged by token from the top level, then per document, then per environment. |
 | `rendering.templates.commit.trailers[].token` | string |  | yes | The trailer token to match, e.g. "Co-authored-by". Case doesn't matter. |
