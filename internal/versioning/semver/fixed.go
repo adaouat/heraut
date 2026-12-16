@@ -82,12 +82,15 @@ func (r *Resolver) resolveFixed() (versioning.Result, error) {
 	// the series without one (ADR-0064).
 	if label != "" && hasPrevious && previous.Version.IsPreRelease() &&
 		Compare(coreVersion(previous.Version), core) == 0 && previous.Version.Pre[0] == label {
-		stdout, _, err = r.runner.Run("git", "log", previous.Tag+"..HEAD", "--format=%B%x00")
+		since, err := versioning.CommitsSince(r.runner, previous.Tag)
 		if err != nil {
-			return versioning.Result{}, fmt.Errorf("reading git log: %w", err)
+			return versioning.Result{}, err
 		}
-		if len(parseCommits(stdout)) == 0 {
+		if since.Total == 0 {
 			return versioning.Result{}, versioning.NothingToReleasef("no commits since %s — create at least one commit before running heraut release", previous.Tag)
+		}
+		if err := since.AllRevertedError(previous.Tag); err != nil {
+			return versioning.Result{}, err
 		}
 	}
 	if latest, ok := Latest(merged, false); ok && Compare(coreVersion(latest.Version), core) > 0 {

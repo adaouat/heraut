@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"errors"
+	"github.com/adaouat/heraut/internal/testutil"
 	"testing"
 
 	"github.com/adaouat/forge/exec/exectest"
@@ -597,7 +598,7 @@ func TestNewResolver_PreRelease_UsageErrors(t *testing.T) {
 func TestNewResolver_PreRelease_ReachesResolver(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v1.3.0\n", "", nil)
-	mr.QueueResponse("feat: add x\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat: add x\x00", "", nil)
 	mr.QueueResponse("v1.3.0\n", "", nil)
 
 	r, err := app.NewResolver(semverCfg(), "", false, "", "", mr, app.WithPreRelease("rc"))
@@ -646,31 +647,31 @@ func TestNewResolver_Maintenance(t *testing.T) {
 		{
 			name:      "no branches block: no rev-parse call",
 			cfg:       semverCfg(),
-			responses: []string{"v2.0.0\nv1.3.1\n", "fix: x\x00"},
+			responses: []string{"v2.0.0\nv1.3.1\n", testutil.GitLogRecord("fix: x")},
 			wantTag:   "v2.0.1",
-			wantCalls: [][]string{globalList, {"log", "v2.0.0..HEAD", "--format=%B%x00"}},
+			wantCalls: [][]string{globalList, {"log", "v2.0.0..HEAD", "--format=%H%x01%B%x00"}},
 		},
 		{
 			name:      "maintenance branch: resolver gets the range",
 			cfg:       maintenanceCfg(mainAndRelease...),
-			responses: []string{"release/1.3\n", "v1.3.1\nv1.3.0\n", "fix: x\x00", ""},
+			responses: []string{"release/1.3\n", "v1.3.1\nv1.3.0\n", testutil.GitLogRecord("fix: x"), ""},
 			wantTag:   "v1.3.2",
 			// ADR-0065: the collision probe also matches build-metadata releases of the version.
-			wantCalls: [][]string{revParse, mergedList, {"log", "v1.3.1..HEAD", "--format=%B%x00"}, {"tag", "-l", "v1.3.2", "v1.3.2+*"}},
+			wantCalls: [][]string{revParse, mergedList, {"log", "v1.3.1..HEAD", "--format=%H%x01%B%x00"}, {"tag", "-l", "v1.3.2", "v1.3.2+*"}},
 		},
 		{
 			name:      "release branch: global listing",
 			cfg:       maintenanceCfg(mainAndRelease...),
-			responses: []string{"main\n", "v2.0.0\nv1.3.1\n", "fix: x\x00"},
+			responses: []string{"main\n", "v2.0.0\nv1.3.1\n", testutil.GitLogRecord("fix: x")},
 			wantTag:   "v2.0.1",
-			wantCalls: [][]string{revParse, globalList, {"log", "v2.0.0..HEAD", "--format=%B%x00"}},
+			wantCalls: [][]string{revParse, globalList, {"log", "v2.0.0..HEAD", "--format=%H%x01%B%x00"}},
 		},
 		{
 			name:      "unlisted branch: global listing (previews unchanged)",
 			cfg:       maintenanceCfg(mainAndRelease...),
-			responses: []string{"feature/foo\n", "v2.0.0\n", "fix: x\x00"},
+			responses: []string{"feature/foo\n", "v2.0.0\n", testutil.GitLogRecord("fix: x")},
 			wantTag:   "v2.0.1",
-			wantCalls: [][]string{revParse, globalList, {"log", "v2.0.0..HEAD", "--format=%B%x00"}},
+			wantCalls: [][]string{revParse, globalList, {"log", "v2.0.0..HEAD", "--format=%H%x01%B%x00"}},
 		},
 		{
 			name:      "ambiguous match: error",
@@ -690,9 +691,9 @@ func TestNewResolver_Maintenance(t *testing.T) {
 			name:       "pre-release on maintenance branch: base and range from the line",
 			cfg:        maintenanceCfg(mainAndRelease...),
 			preRelease: "rc",
-			responses:  []string{"release/1.3\n", "v2.0.0\nv1.3.1\n", "v1.3.1\nv1.3.0\n", "fix: x\x00"},
+			responses:  []string{"release/1.3\n", "v2.0.0\nv1.3.1\n", "v1.3.1\nv1.3.0\n", testutil.GitLogRecord("fix: x")},
 			wantTag:    "v1.3.2-rc.1",
-			wantCalls:  [][]string{revParse, globalList, mergedList, {"log", "v1.3.1..HEAD", "--format=%B%x00"}},
+			wantCalls:  [][]string{revParse, globalList, mergedList, {"log", "v1.3.1..HEAD", "--format=%H%x01%B%x00"}},
 		},
 		{
 			// Pre-release is auto resolution, so it needs the range; only --set-version is exempt.

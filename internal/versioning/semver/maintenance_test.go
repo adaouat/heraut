@@ -2,6 +2,7 @@ package semver_test
 
 import (
 	"errors"
+	"github.com/adaouat/heraut/internal/testutil"
 	"testing"
 
 	"github.com/adaouat/forge/exec/exectest"
@@ -80,7 +81,7 @@ func TestResolve_Maintenance(t *testing.T) {
 	merged := func(prefix string) []string {
 		return []string{"tag", "-l", prefix + "*", "--merged", "HEAD", "--sort=-version:refname"}
 	}
-	logSince := func(tag string) []string { return []string{"log", tag + "..HEAD", "--format=%B%x00"} }
+	logSince := func(tag string) []string { return []string{"log", tag + "..HEAD", "--format=%H%x01%B%x00"} }
 	// ADR-0065: the collision probe also matches <tag>+*, since a build-metadata tag of the same
 	// version is that version's release (ADR-0064).
 	probe := func(tag string) []string { return []string{"tag", "-l", tag, tag + "+*"} }
@@ -102,40 +103,40 @@ func TestResolve_Maintenance(t *testing.T) {
 	}{
 		{
 			name: "patch on line", rg: line13, branch: "release/1.3",
-			responses: []string{"v1.3.1\nv1.3.0\n", "fix: x\x00", ""},
+			responses: []string{"v1.3.1\nv1.3.0\n", testutil.GitLogRecord("fix: x"), ""},
 			wantCalls: [][]string{merged("v"), logSince("v1.3.1"), probe("v1.3.2")},
 			wantTag:   "v1.3.2", wantCur: "v1.3.1", wantBump: versioning.BumpPatch,
 		},
 		{
 			name: "feat out of range", rg: line13, branch: "release/1.3",
-			responses: []string{"v1.3.1\nv1.3.0\n", "feat: y\x00"},
+			responses: []string{"v1.3.1\nv1.3.0\n", testutil.GitLogRecord("feat: y")},
 			wantCalls: [][]string{merged("v"), logSince("v1.3.1")},
 			wantErr:   semver.ErrOutOfRange,
 			errText:   []string{"feat: y would release 1.4.0, outside release/1.3 (>=1.3.0 <1.4.0)", "land it on a branch whose range allows it, or on main"},
 		},
 		{
 			name: "feat on 1.x", rg: line1, branch: "release/1.x",
-			responses: []string{"v1.4.0\nv1.3.1\n", "feat: z\x00", ""},
+			responses: []string{"v1.4.0\nv1.3.1\n", testutil.GitLogRecord("feat: z"), ""},
 			wantCalls: [][]string{merged("v"), logSince("v1.4.0"), probe("v1.5.0")},
 			wantTag:   "v1.5.0", wantCur: "v1.4.0", wantBump: versioning.BumpMinor,
 		},
 		{
 			name: "breaking out of 1.x", rg: line1, branch: "release/1.x",
-			responses: []string{"v1.4.0\n", "feat!: b\x00"},
+			responses: []string{"v1.4.0\n", testutil.GitLogRecord("feat!: b")},
 			wantCalls: [][]string{merged("v"), logSince("v1.4.0")},
 			wantErr:   semver.ErrOutOfRange,
 			errText:   []string{"feat!: b would release 2.0.0, outside release/1.x (>=1.0.0 <2.0.0)"},
 		},
 		{
 			name: "tag exists", rg: line13, branch: "release/1.3",
-			responses: []string{"v1.3.1\n", "fix: x\x00", "v1.3.2\n"},
+			responses: []string{"v1.3.1\n", testutil.GitLogRecord("fix: x"), "v1.3.2\n"},
 			wantCalls: [][]string{merged("v"), logSince("v1.3.1"), probe("v1.3.2")},
 			wantErr:   semver.ErrTagExists,
 			errText:   []string{"v1.3.2 (cut on another branch)", "pick the next free version with --set-version"},
 		},
 		{
 			name: "build-metadata release of the next version exists", rg: line13, branch: "release/1.3",
-			responses: []string{"v1.3.1\n", "fix: x\x00", "v1.3.2+7\n"},
+			responses: []string{"v1.3.1\n", testutil.GitLogRecord("fix: x"), "v1.3.2+7\n"},
 			wantCalls: [][]string{merged("v"), logSince("v1.3.1"), probe("v1.3.2")},
 			wantErr:   semver.ErrTagExists,
 			errText:   []string{"v1.3.2+7 (cut on another branch)"},
@@ -155,32 +156,32 @@ func TestResolve_Maintenance(t *testing.T) {
 		},
 		{
 			name: "rel- prefix + build metadata base", prefix: strPtr("rel-"), rg: line13, branch: "release/1.3",
-			responses: []string{"rel-1.3.1+5\nrel-1.3.0\n", "fix: x\x00", ""},
+			responses: []string{"rel-1.3.1+5\nrel-1.3.0\n", testutil.GitLogRecord("fix: x"), ""},
 			wantCalls: [][]string{merged("rel-"), logSince("rel-1.3.1+5"), probe("rel-1.3.2")},
 			wantTag:   "rel-1.3.2", wantCur: "rel-1.3.1+5", wantBump: versioning.BumpPatch,
 		},
 		{
 			name: "pre-release of next core ignored as base", rg: line13, branch: "release/1.3",
-			responses: []string{"v1.3.2-rc.1\nv1.3.1\n", "fix: x\x00", ""},
+			responses: []string{"v1.3.2-rc.1\nv1.3.1\n", testutil.GitLogRecord("fix: x"), ""},
 			wantCalls: [][]string{merged("v"), logSince("v1.3.1"), probe("v1.3.2")},
 			wantTag:   "v1.3.2", wantCur: "v1.3.1", wantBump: versioning.BumpPatch,
 		},
 		{
 			// v2.0.0 exists on main but is not merged into HEAD, so --merged never lists it.
 			name: "higher main tags not reachable", rg: line13, branch: "release/1.3",
-			responses: []string{"v1.3.1\nv1.3.0\n", "fix: x\x00", ""},
+			responses: []string{"v1.3.1\nv1.3.0\n", testutil.GitLogRecord("fix: x"), ""},
 			wantCalls: [][]string{merged("v"), logSince("v1.3.1"), probe("v1.3.2")},
 			wantTag:   "v1.3.2", wantCur: "v1.3.1", wantBump: versioning.BumpPatch,
 		},
 		{
 			name: "stay_at_v0 on 0.x line", stayAtV0: true, rg: line0, branch: "release/0.x",
-			responses: []string{"v0.3.1\n", "feat!: b\x00", ""},
+			responses: []string{"v0.3.1\n", testutil.GitLogRecord("feat!: b"), ""},
 			wantCalls: [][]string{merged("v"), logSince("v0.3.1"), probe("v0.4.0")},
 			wantTag:   "v0.4.0", wantCur: "v0.3.1", wantBump: versioning.BumpMinor, wantWarn: true,
 		},
 		{
 			name: "out-of-range ordering among merged tags", rg: line13, branch: "release/1.3",
-			responses: []string{"v1.4.0\nv1.3.1\nv1.3.0\n", "fix: x\x00", ""},
+			responses: []string{"v1.4.0\nv1.3.1\nv1.3.0\n", testutil.GitLogRecord("fix: x"), ""},
 			wantCalls: [][]string{merged("v"), logSince("v1.3.1"), probe("v1.3.2")},
 			wantTag:   "v1.3.2", wantCur: "v1.3.1", wantBump: versioning.BumpPatch,
 		},
@@ -236,7 +237,7 @@ func TestResolve_Maintenance(t *testing.T) {
 func TestResolve_MaintenanceRangeNil_KeepsGlobalSequence(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v2.0.0\nv1.3.1\n", "", nil)
-	mr.QueueResponse("fix: x\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: x\x00", "", nil)
 	cfg := &config.Config{Versioning: config.Versioning{Strategy: "semver"}}
 	r := semver.New(mr, cfg)
 	r.SetMaintenanceRange(nil)
@@ -246,11 +247,10 @@ func TestResolve_MaintenanceRangeNil_KeepsGlobalSequence(t *testing.T) {
 	assert.Equal(t, "v2.0.1", res.Tag)
 	require.Len(t, mr.Calls, 2)
 	assert.Equal(t, []string{"tag", "-l", "v*", "--sort=-version:refname"}, mr.Calls[0].Args)
-	assert.Equal(t, []string{"log", "v2.0.0..HEAD", "--format=%B%x00"}, mr.Calls[1].Args)
+	assert.Equal(t, []string{"log", "v2.0.0..HEAD", "--format=%H%x01%B%x00"}, mr.Calls[1].Args)
 }
 
 func TestResolve_PreReleaseMaintenance(t *testing.T) {
-	const nul = "\x00"
 	line13 := config.BranchRange{Major: 1, Minor: u64(3)}
 	line1 := config.BranchRange{Major: 1}
 
@@ -270,26 +270,26 @@ func TestResolve_PreReleaseMaintenance(t *testing.T) {
 	}{
 		{
 			name: "rc on line", rg: line13, branch: "release/1.3", label: "rc",
-			responses: []string{"v2.0.0\nv1.4.0\nv1.3.1\n", "v1.3.1\nv1.3.0\n", "fix: x" + nul},
+			responses: []string{"v2.0.0\nv1.4.0\nv1.3.1\n", "v1.3.1\nv1.3.0\n", testutil.GitLogRecord("fix: x")},
 			wantCalls: [][]string{tagsCall("v"), mergedCall("v"), logCall("v1.3.1")},
 			wantTag:   "v1.3.2-rc.1", wantCur: "v1.3.1", wantBump: versioning.BumpPatch,
 		},
 		{
 			name: "rc counter on line", rg: line13, branch: "release/1.3", label: "rc",
-			responses: []string{"v2.0.0\nv1.3.2-rc.1\nv1.3.1\n", "v1.3.2-rc.1\nv1.3.1\n", "fix: x" + nul + "fix: y" + nul, "fix: y" + nul},
+			responses: []string{"v2.0.0\nv1.3.2-rc.1\nv1.3.1\n", "v1.3.2-rc.1\nv1.3.1\n", testutil.GitLogRecord("fix: x") + testutil.GitLogRecord("fix: y"), testutil.GitLogRecord("fix: y")},
 			wantCalls: [][]string{tagsCall("v"), mergedCall("v"), logCall("v1.3.1"), logCall("v1.3.2-rc.1")},
 			wantTag:   "v1.3.2-rc.2", wantCur: "v1.3.2-rc.1", wantBump: versioning.BumpPatch,
 		},
 		{
 			name: "feat rc out of range", rg: line13, branch: "release/1.3", label: "rc",
-			responses: []string{"v2.0.0\nv1.3.1\n", "v1.3.1\n", "feat: y" + nul},
+			responses: []string{"v2.0.0\nv1.3.1\n", "v1.3.1\n", testutil.GitLogRecord("feat: y")},
 			wantCalls: [][]string{tagsCall("v"), mergedCall("v"), logCall("v1.3.1")},
 			wantErr:   semver.ErrOutOfRange,
 			errText:   []string{"feat: y would release 1.4.0, outside release/1.3 (>=1.3.0 <1.4.0)", "land it on a branch whose range allows it, or on main"},
 		},
 		{
 			name: "main's open series doesn't escalate the line", rg: line13, branch: "release/1.3", label: "rc",
-			responses: []string{"v2.1.0-rc.1\nv2.0.0\nv1.3.1\n", "v1.3.1\n", "fix: x" + nul},
+			responses: []string{"v2.1.0-rc.1\nv2.0.0\nv1.3.1\n", "v1.3.1\n", testutil.GitLogRecord("fix: x")},
 			wantCalls: [][]string{tagsCall("v"), mergedCall("v"), logCall("v1.3.1")},
 			wantTag:   "v1.3.2-rc.1", wantCur: "v1.3.1", wantBump: versioning.BumpPatch,
 		},
@@ -303,27 +303,27 @@ func TestResolve_PreReleaseMaintenance(t *testing.T) {
 		{
 			// The line's own open series escalates; a higher series on main must not hide it.
 			name: "line's open series escalation is still reported", rg: line1, branch: "release/1.x", label: "rc",
-			responses: []string{"v2.1.0-rc.1\nv2.0.0\nv1.4.1-rc.1\nv1.4.0\n", "v1.4.1-rc.1\nv1.4.0\n", "fix: a" + nul + "feat: b" + nul, "feat: b" + nul},
+			responses: []string{"v2.1.0-rc.1\nv2.0.0\nv1.4.1-rc.1\nv1.4.0\n", "v1.4.1-rc.1\nv1.4.0\n", testutil.GitLogRecord("fix: a") + testutil.GitLogRecord("feat: b"), testutil.GitLogRecord("feat: b")},
 			wantCalls: [][]string{tagsCall("v"), mergedCall("v"), logCall("v1.4.0"), logCall("v1.4.1-rc.1")},
 			wantTag:   "v1.5.0-rc.1", wantCur: "v1.4.1-rc.1", wantBump: versioning.BumpMinor,
 			wantWarn: []string{"pre-release core escalated 1.4.1 → 1.5.0\n  - feat: b"},
 		},
 		{
 			name: "counter stays global", rg: line13, branch: "release/1.3", label: "rc",
-			responses: []string{"v1.3.2-rc.1\nv1.3.1\n", "v1.3.1\n", "fix: x" + nul},
+			responses: []string{"v1.3.2-rc.1\nv1.3.1\n", "v1.3.1\n", testutil.GitLogRecord("fix: x")},
 			wantCalls: [][]string{tagsCall("v"), mergedCall("v"), logCall("v1.3.1")},
 			wantTag:   "v1.3.2-rc.2", wantCur: "v1.3.1", wantBump: versioning.BumpPatch,
 		},
 		{
 			name: "monotonicity stays global", rg: line13, branch: "release/1.3", label: "beta",
-			responses: []string{"v1.3.2-rc.1\nv1.3.1\n", "v1.3.1\n", "fix: x" + nul},
+			responses: []string{"v1.3.2-rc.1\nv1.3.1\n", "v1.3.1\n", testutil.GitLogRecord("fix: x")},
 			wantCalls: [][]string{tagsCall("v"), mergedCall("v"), logCall("v1.3.1")},
 			wantErr:   semver.ErrPreReleaseRegression,
 			errText:   []string{"v1.3.2-beta.1 would sort below existing v1.3.2-rc.1"},
 		},
 		{
 			name: "promotion on line needs no new commit", rg: line13, branch: "release/1.3", label: "rc",
-			responses: []string{"v2.0.0\nv1.3.2-beta.2\nv1.3.1\n", "v1.3.2-beta.2\nv1.3.1\n", "fix: x" + nul},
+			responses: []string{"v2.0.0\nv1.3.2-beta.2\nv1.3.1\n", "v1.3.2-beta.2\nv1.3.1\n", testutil.GitLogRecord("fix: x")},
 			wantCalls: [][]string{tagsCall("v"), mergedCall("v"), logCall("v1.3.1")},
 			wantTag:   "v1.3.2-rc.1", wantCur: "v1.3.2-beta.2", wantBump: versioning.BumpPatch,
 		},

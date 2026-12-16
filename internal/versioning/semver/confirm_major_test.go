@@ -116,9 +116,9 @@ func TestResolve_ConfirmMajor_KeepsEveryForcingCommit(t *testing.T) {
 func TestResolve_ConfirmMajor_ResetsBetweenCalls(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v1.4.0\n", "", nil)
-	mr.QueueResponse("feat!: x\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: x\x00", "", nil)
 	mr.QueueResponse("v1.4.0\n", "", nil)
-	mr.QueueResponse("fix: y\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: y\x00", "", nil)
 	r := semver.New(mr, confirmMajorCfg(false))
 
 	_, err := r.Resolve()
@@ -146,9 +146,9 @@ func TestBumpAuto_ConfirmMajor(t *testing.T) {
 // Opening a pre-release series on a new major is an automatic major too.
 func TestResolve_ConfirmMajor_PreReleaseOnANewMajor(t *testing.T) {
 	mr := exectest.NewMockRunner()
-	mr.QueueResponse("v1.3.0\n", "", nil)     // tags
-	mr.QueueResponse("feat!: x\x00", "", nil) // log since the last final
-	mr.QueueResponse("v1.3.0\n", "", nil)     // tags merged into HEAD
+	mr.QueueResponse("v1.3.0\n", "", nil)                                                 // tags
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: x\x00", "", nil) // log since the last final
+	mr.QueueResponse("v1.3.0\n", "", nil)                                                 // tags merged into HEAD
 	r := semver.New(mr, confirmMajorCfg(false))
 	r.SetPreRelease("rc")
 
@@ -162,7 +162,7 @@ func TestResolve_ConfirmMajor_PreReleaseOnANewMajor(t *testing.T) {
 func TestResolve_ConfirmMajor_VersionBranchKeepsItsOutOfRangeError(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v1.4.0\n", "", nil)
-	mr.QueueResponse("feat!: b\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: b\x00", "", nil)
 	r := semver.New(mr, confirmMajorCfg(false))
 	rg := semver.RangeFrom(config.BranchRange{Major: 1}, "release/1.x")
 	r.SetMaintenanceRange(&rg)

@@ -2,7 +2,6 @@ package perenv
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/adaouat/heraut/internal/config"
 	"github.com/adaouat/heraut/internal/port"
@@ -33,12 +32,15 @@ func resolveAuto(runner port.Runner, cfg *config.Config, env string, calc Versio
 	if cfg.Versioning.Strategy == "calver-per-env" {
 		// Like SemVer, a release needs a commit since the environment's current tag.
 		if currentTag != "" {
-			commits, err := fetchCommitsSince(runner, currentTag)
+			since, err := versioning.CommitsSince(runner, currentTag)
 			if err != nil {
 				return versioning.Result{}, err
 			}
-			if len(commits) == 0 {
+			if since.Total == 0 {
 				return versioning.Result{}, versioning.NothingToReleasef("no commits since %s — create at least one commit before running heraut release", currentTag)
+			}
+			if err := since.AllRevertedError(currentTag); err != nil {
+				return versioning.Result{}, err
 			}
 		}
 		nextVersion, err = calc.BumpFromDate(bareVersions)
@@ -49,10 +51,14 @@ func resolveAuto(runner port.Runner, cfg *config.Config, env string, calc Versio
 		// semver-per-env: fetch commits since the latest tag (skip if no tags yet).
 		var commits []string
 		if currentTag != "" {
-			commits, err = fetchCommitsSince(runner, currentTag)
+			since, err := versioning.CommitsSince(runner, currentTag)
 			if err != nil {
 				return versioning.Result{}, err
 			}
+			if err := since.AllRevertedError(currentTag); err != nil {
+				return versioning.Result{}, err
+			}
+			commits = since.Messages
 		}
 		nextVersion, err = calc.BumpAuto(bareVersions, commits)
 		if err != nil {
@@ -72,25 +78,6 @@ func resolveAuto(runner port.Runner, cfg *config.Config, env string, calc Versio
 	}, nil
 }
 
-func fetchCommitsSince(runner port.Runner, sinceTag string) ([]string, error) {
-	stdout, _, err := runner.Run("git", "log", sinceTag+"..HEAD", "--format=%B%x00")
-	if err != nil {
-		return nil, fmt.Errorf("reading git log: %w", err)
-	}
-	return parseCommits(stdout), nil
-}
-
 func splitLines(s string) []string {
 	return port.TagNames(s)
-}
-
-func parseCommits(s string) []string {
-	var commits []string
-	for _, chunk := range strings.Split(s, "\x00") {
-		chunk = strings.TrimSpace(chunk)
-		if chunk != "" {
-			commits = append(commits, chunk)
-		}
-	}
-	return commits
 }

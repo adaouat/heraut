@@ -120,7 +120,7 @@ case "$*" in
   "config user.name") echo "Test User" ;;
   "config user.email") echo "test@example.com" ;;
   "tag -l v* --sort=-version:refname") echo "v1.0.0" ;;
-  "log v1.0.0..HEAD --format=%B"*) printf "feat: new feature\x00" ;;
+  "log v1.0.0..HEAD --format=%H%x01%B%x00") printf "0000000000000000000000000000000000000001\001feat: new feature\000" ;;
   "symbolic-ref -q --short HEAD") echo "main" ;;
   *) exit 1 ;;
 esac
@@ -168,7 +168,7 @@ release:
 	exectest.FakeBin(t, "git", `#!/bin/sh
 case "$*" in
   "tag -l v* --sort=-version:refname") echo "v1.0.0" ;;
-  "log v1.0.0..HEAD --format=%B"*) printf "feat: new feature\x00" ;;
+  "log v1.0.0..HEAD --format=%H%x01%B%x00") printf "0000000000000000000000000000000000000001\001feat: new feature\000" ;;
   *) exit 1 ;;
 esac
 `)
@@ -222,7 +222,7 @@ release:
 case "$*" in
   "remote get-url origin") echo "https://github.com/acme/widget.git" ;;
   "tag -l v* --sort=-version:refname") echo "v1.0.0" ;;
-  "log v1.0.0..HEAD --format=%B"*) printf "feat: new feature\x00" ;;
+  "log v1.0.0..HEAD --format=%H%x01%B%x00") printf "0000000000000000000000000000000000000001\001feat: new feature\000" ;;
   *) exit 1 ;;
 esac
 `)

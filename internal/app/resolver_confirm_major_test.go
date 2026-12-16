@@ -44,7 +44,7 @@ func TestNewResolver_ConfirmMajor_MarksTheResult(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			mr := exectest.NewMockRunner()
 			mr.QueueResponse(tc.tags, "", nil)
-			mr.QueueResponse("feat!: break the api\x00", "", nil)
+			mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: break the api\x00", "", nil)
 
 			r, err := app.NewResolver(tc.cfg, tc.env, false, "", "", mr, tc.opts...)
 			require.NoError(t, err)

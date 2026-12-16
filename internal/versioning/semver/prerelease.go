@@ -101,14 +101,17 @@ func (r *Resolver) resolvePreRelease() (versioning.Result, error) {
 		holdIdx = -1
 	)
 	if hasFinal {
-		stdout, _, err = r.runner.Run("git", "log", last.Tag+"..HEAD", "--format=%B%x00")
+		since, err := versioning.CommitsSince(r.runner, last.Tag)
 		if err != nil {
-			return versioning.Result{}, fmt.Errorf("reading git log: %w", err)
+			return versioning.Result{}, err
 		}
-		commits = parseCommits(stdout)
-		if len(commits) == 0 {
+		if since.Total == 0 {
 			return versioning.Result{}, versioning.NothingToReleasef("no commits since %s — create at least one commit before running heraut release", last.Tag)
 		}
+		if err := since.AllRevertedError(last.Tag); err != nil {
+			return versioning.Result{}, err
+		}
+		commits = since.Messages
 		warned := len(r.warnings)
 		bump = r.bumpAfterHold(last.Version.Core(), commits)
 		if len(r.warnings) > warned {
@@ -178,12 +181,15 @@ func (r *Resolver) resolvePreRelease() (versioning.Result, error) {
 		Compare(coreVersion(previous.Version), core) == 0 &&
 		previous.Version.Pre[0] != label
 	if hasPrevious && !promotion && (!hasFinal || previous.Tag != last.Tag) {
-		stdout, _, err = r.runner.Run("git", "log", previous.Tag+"..HEAD", "--format=%B%x00")
+		since, err := versioning.CommitsSince(r.runner, previous.Tag)
 		if err != nil {
-			return versioning.Result{}, fmt.Errorf("reading git log: %w", err)
+			return versioning.Result{}, err
 		}
-		if len(parseCommits(stdout)) == 0 {
+		if since.Total == 0 {
 			return versioning.Result{}, versioning.NothingToReleasef("no commits since %s — create at least one commit before running heraut release", previous.Tag)
+		}
+		if err := since.AllRevertedError(previous.Tag); err != nil {
+			return versioning.Result{}, err
 		}
 	}
 

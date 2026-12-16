@@ -34,7 +34,7 @@ func buildIDAutoGit(t *testing.T) {
 	exectest.FakeBin(t, "git", `#!/bin/sh
 case "$*" in
   "tag -l uat/*+* --sort=-version:refname") echo "uat/0.1.0+1" ;;
-  "log uat/0.1.0+1..HEAD --format=%B"*) printf "fix: x\x00" ;;
+  "log uat/0.1.0+1..HEAD --format=%H%x01%B%x00") printf "0000000000000000000000000000000000000001\001fix: x\000" ;;
   *) exit 1 ;;
 esac
 `)

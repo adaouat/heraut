@@ -1,6 +1,7 @@
 package semver_test
 
 import (
+	"github.com/adaouat/heraut/internal/testutil"
 	"testing"
 
 	"github.com/adaouat/forge/exec/exectest"
@@ -44,7 +45,7 @@ func TestResolveFixed(t *testing.T) {
 		{name: "first release", all: "v7.7.0\n", merged: "v7.7.0\n", wantTag: "v7.8.0", wantVer: "7.8.0", wantCur: "v7.7.0"},
 		{name: "no tags at all", wantTag: "v7.8.0", wantVer: "7.8.0", wantCur: ""},
 		{name: "rc never bumps anything but the counter", label: "rc", all: "v7.7.0\n", merged: "v7.7.0\n", wantTag: "v7.8.0-rc.1", wantVer: "7.8.0-rc.1", wantCur: "v7.7.0"},
-		{name: "second rc", label: "rc", all: "v7.8.0-rc.1\nv7.7.0\n", merged: "v7.8.0-rc.1\nv7.7.0\n", log: "fix: y\x00", wantTag: "v7.8.0-rc.2", wantVer: "7.8.0-rc.2", wantCur: "v7.8.0-rc.1"},
+		{name: "second rc", label: "rc", all: "v7.8.0-rc.1\nv7.7.0\n", merged: "v7.8.0-rc.1\nv7.7.0\n", log: testutil.GitLogRecord("fix: y"), wantTag: "v7.8.0-rc.2", wantVer: "7.8.0-rc.2", wantCur: "v7.8.0-rc.1"},
 		{name: "final after rcs", all: "v7.8.0-rc.2\nv7.7.0\n", merged: "v7.8.0-rc.2\nv7.7.0\n", wantTag: "v7.8.0", wantVer: "7.8.0", wantCur: "v7.7.0"},
 		{name: "a repeat rc with no new commit is refused", label: "rc", all: "v7.8.0-rc.1\nv7.7.0\n", merged: "v7.8.0-rc.1\nv7.7.0\n", log: "", wantNone: true},
 		{name: "a higher label promotes without new commits", label: "rc", all: "v7.8.0-beta.1\nv7.7.0\n", merged: "v7.8.0-beta.1\nv7.7.0\n", wantTag: "v7.8.0-rc.1", wantVer: "7.8.0-rc.1", wantCur: "v7.8.0-beta.1"},

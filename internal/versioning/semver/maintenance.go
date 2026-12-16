@@ -67,14 +67,17 @@ func (r *Resolver) resolveMaintenance(rg *Range) (versioning.Result, error) {
 	}
 	currentTag, currentVersion := base.Tag, base.Version.Core()
 
-	stdout, _, err = r.runner.Run("git", "log", currentTag+"..HEAD", "--format=%B%x00")
+	since, err := versioning.CommitsSince(r.runner, currentTag)
 	if err != nil {
-		return versioning.Result{}, fmt.Errorf("reading git log: %w", err)
+		return versioning.Result{}, err
 	}
-	commits := parseCommits(stdout)
-	if len(commits) == 0 {
+	if since.Total == 0 {
 		return versioning.Result{}, versioning.NothingToReleasef("no commits since %s — create at least one commit before running heraut release", currentTag)
 	}
+	if err := since.AllRevertedError(currentTag); err != nil {
+		return versioning.Result{}, err
+	}
+	commits := since.Messages
 
 	bump := r.bumpAfterHold(currentVersion, commits)
 	if bump == versioning.BumpNone {

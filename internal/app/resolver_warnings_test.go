@@ -38,7 +38,7 @@ func stayAtV0PerEnvCfg() *config.Config {
 func TestNewResolver_Semver_StayAtV0_HoldsBackAndWarns(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v0.68.0\n", "", nil)
-	mr.QueueResponse("feat!: break the api\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: break the api\x00", "", nil)
 
 	r, err := app.NewResolver(stayAtV0SemverCfg(), "", false, "", "", mr)
 	require.NoError(t, err)
@@ -56,7 +56,7 @@ func TestNewResolver_Semver_StayAtV0_EmptyTagPrefix_ShowsBareVersionUnchanged(t 
 	cfg.Versioning.TagPrefix = strPtr("")
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("0.68.0\n", "", nil)
-	mr.QueueResponse("feat!: break the api\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: break the api\x00", "", nil)
 
 	r, err := app.NewResolver(cfg, "", false, "", "", mr)
 	require.NoError(t, err)
@@ -71,7 +71,7 @@ func TestNewResolver_Semver_StayAtV0_EmptyTagPrefix_ShowsBareVersionUnchanged(t 
 func TestNewResolver_Semver_StayAtV0_CommitSubjectContainingHeldVersion_LeftUnchanged(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v0.68.0\n", "", nil)
-	mr.QueueResponse("feat!: bump vendored lib to 0.69.0\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: bump vendored lib to 0.69.0\x00", "", nil)
 
 	r, err := app.NewResolver(stayAtV0SemverCfg(), "", false, "", "", mr)
 	require.NoError(t, err)
@@ -89,7 +89,7 @@ func TestNewResolver_Semver_StayAtV0_CommitSubjectContainingHeldVersion_LeftUnch
 func TestNewResolver_Semver_WithAllowMajor_ReleasesMajorWithoutWarning(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v0.68.0\n", "", nil)
-	mr.QueueResponse("feat!: break the api\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: break the api\x00", "", nil)
 
 	r, err := app.NewResolver(stayAtV0SemverCfg(), "", false, "", "", mr, app.WithAllowMajor(true))
 	require.NoError(t, err)
@@ -103,7 +103,7 @@ func TestNewResolver_Semver_WithAllowMajor_ReleasesMajorWithoutWarning(t *testin
 func TestNewResolver_Semver_WithoutStayAtV0_NoWarning(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v0.68.0\n", "", nil)
-	mr.QueueResponse("feat!: break the api\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: break the api\x00", "", nil)
 
 	r, err := app.NewResolver(semverCfg(), "", false, "", "", mr)
 	require.NoError(t, err)
@@ -127,7 +127,7 @@ func TestNewResolver_SetVersion_AllowMajorIsNoOp(t *testing.T) {
 func TestNewResolver_SemverPerEnv_AutoEnvHoldsBackAndWarns(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("dev/0.68.0\n", "", nil)
-	mr.QueueResponse("feat!: break the api\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: break the api\x00", "", nil)
 
 	r, err := app.NewResolver(stayAtV0PerEnvCfg(), "dev", false, "", "", mr)
 	require.NoError(t, err)
@@ -142,7 +142,7 @@ func TestNewResolver_SemverPerEnv_AutoEnvHoldsBackAndWarns(t *testing.T) {
 func TestNewResolver_SemverPerEnv_AllowMajor(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("dev/0.68.0\n", "", nil)
-	mr.QueueResponse("feat!: break the api\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: break the api\x00", "", nil)
 
 	r, err := app.NewResolver(stayAtV0PerEnvCfg(), "dev", false, "", "", mr, app.WithAllowMajor(true))
 	require.NoError(t, err)
@@ -227,7 +227,7 @@ func TestNewResolver_Semver_PreRelease_StayAtV0_NamesPreReleaseCandidates(t *tes
 			cfg.Versioning.TagPrefix = tc.prefix
 			mr := exectest.NewMockRunner()
 			mr.QueueResponse(tc.pfx+"0.3.0\n", "", nil)
-			mr.QueueResponse("feat!: break the api\x00", "", nil)
+			mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: break the api\x00", "", nil)
 			mr.QueueResponse(tc.pfx+"0.3.0\n", "", nil)
 
 			r, err := app.NewResolver(cfg, "", false, "", "", mr, app.WithPreRelease("rc"))

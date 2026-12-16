@@ -70,7 +70,7 @@ func TestResolve_Auto_Semver_NoTags_InitialVersion(t *testing.T) {
 func TestResolve_Auto_Semver_BumpMinor(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("dev/1.2.3\ndev/1.0.0\n", "", nil)
-	mr.QueueResponse("feat: add new endpoint\x00fix: typo\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat: add new endpoint\x000000000000000000000000000000000000000002\x01fix: typo\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{
@@ -90,13 +90,13 @@ func TestResolve_Auto_Semver_BumpMinor(t *testing.T) {
 	assert.Equal(t, "dev/1.2.3", result.CurrentTag)
 
 	require.Len(t, mr.Calls, 2)
-	assert.Equal(t, []string{"log", "dev/1.2.3..HEAD", "--format=%B%x00"}, mr.Calls[1].Args)
+	assert.Equal(t, []string{"log", "dev/1.2.3..HEAD", "--format=%H%x01%B%x00"}, mr.Calls[1].Args)
 }
 
 func TestResolve_Auto_Semver_BumpMajor_Breaking(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("dev/1.0.0\n", "", nil)
-	mr.QueueResponse("feat!: breaking change\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: breaking change\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{
@@ -139,7 +139,7 @@ func TestResolve_Auto_Semver_NoCommitsSinceTag_Error(t *testing.T) {
 func TestResolve_Auto_Semver_CustomTagFormat(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("1.0.0/dev\n", "", nil)
-	mr.QueueResponse("fix: bugfix\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: bugfix\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{
@@ -166,7 +166,7 @@ func TestResolve_Auto_Semver_CustomTagFormat(t *testing.T) {
 func TestResolve_Auto_Semver_SkipsPrereleaseTag(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("dev/1.3.0-rc.1\ndev/1.2.3\n", "", nil)
-	mr.QueueResponse("fix: bugfix\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: bugfix\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{
@@ -186,7 +186,7 @@ func TestResolve_Auto_Semver_SkipsPrereleaseTag(t *testing.T) {
 	assert.Equal(t, "dev/1.2.3", result.CurrentTag)
 
 	require.Len(t, mr.Calls, 2)
-	assert.Equal(t, []string{"log", "dev/1.2.3..HEAD", "--format=%B%x00"}, mr.Calls[1].Args)
+	assert.Equal(t, []string{"log", "dev/1.2.3..HEAD", "--format=%H%x01%B%x00"}, mr.Calls[1].Args)
 }
 
 // ---- Auto mode: CalVer backend ----
@@ -221,7 +221,7 @@ func TestResolve_Auto_Calver_NoTags_FirstRelease(t *testing.T) {
 func TestResolve_Auto_Calver_SamePeriod_PatchIncrement(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("dev/2026.05.1\ndev/2026.05.0\n", "", nil)
-	mr.QueueResponse("fix: a\n\x00", "", nil) // git log <current>..HEAD: one new commit
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: a\n\x00", "", nil) // git log <current>..HEAD: one new commit
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{
@@ -245,7 +245,7 @@ func TestResolve_Auto_Calver_SamePeriod_PatchIncrement(t *testing.T) {
 func TestResolve_Auto_Calver_NewPeriod_PatchReset(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("dev/2026.04.5\n", "", nil)
-	mr.QueueResponse("fix: a\n\x00", "", nil) // git log <current>..HEAD: one new commit
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: a\n\x00", "", nil) // git log <current>..HEAD: one new commit
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{
@@ -852,7 +852,7 @@ func semverPerEnvCfg() *config.Config {
 func TestResolve_Auto_Semver_OrdersTagsBySemverPrecedence(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("dev/1.2.3\ndev/1.10.0\n", "", nil) // out of order
-	mr.QueueResponse("fix: bugfix\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: bugfix\x00", "", nil)
 
 	result, err := perenv.New(mr, semverPerEnvCfg(), "dev", false, semverCalc("0.1.0")).Resolve()
 	require.NoError(t, err)
@@ -937,7 +937,7 @@ func TestResolve_Promote_Semver_CurrentTag_ReleaseAlreadyHighest(t *testing.T) {
 func TestResolve_Auto_Calver_ZeroPaddedUnaffected(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("dev/2026.05.3\ndev/2026.05.2\n", "", nil)
-	mr.QueueResponse("fix: a\n\x00", "", nil) // git log <current>..HEAD: one new commit
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: a\n\x00", "", nil) // git log <current>..HEAD: one new commit
 
 	cfg := &config.Config{
 		Versioning:   config.Versioning{Strategy: "calver-per-env", Format: "YYYY.MM.PATCH"},
@@ -1006,7 +1006,7 @@ func TestResolve_CalverPerEnv_UsesTheHighestTagWhateverGitsOrder(t *testing.T) {
 	t.Run("auto reports the tag the next version came from", func(t *testing.T) {
 		mr := exectest.NewMockRunner()
 		mr.QueueResponse(misleading, "", nil)
-		mr.QueueResponse("fix: a\n\x00", "", nil) // git log <current>..HEAD: one new commit
+		mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: a\n\x00", "", nil) // git log <current>..HEAD: one new commit
 
 		result, err := perenv.New(mr, cfg, "dev", false, calc).Resolve()
 		require.NoError(t, err)
@@ -1056,7 +1056,7 @@ func TestResolve_Auto_Calver_EveryFormatReadsItsTags(t *testing.T) {
 		t.Run(tc.format, func(t *testing.T) {
 			mr := exectest.NewMockRunner()
 			mr.QueueResponse("dev/"+tc.existing+"\n", "", nil)
-			mr.QueueResponse("fix: a\n\x00", "", nil) // git log <current>..HEAD: one new commit
+			mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: a\n\x00", "", nil) // git log <current>..HEAD: one new commit
 			cfg := &config.Config{
 				Versioning:   config.Versioning{Strategy: "calver-per-env", Format: tc.format},
 				Environments: map[string]config.Environment{"dev": {Bump: "auto", TagFormat: "dev/{version}"}},

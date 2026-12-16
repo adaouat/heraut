@@ -163,16 +163,17 @@ func (r *Resolver) resolveAuto() (versioning.Result, error) {
 	}
 	currentTag, currentVersion := latest.Tag, latest.Version.Core()
 
-	// %B gives the full commit message; %x00 is a null-byte separator between commits.
-	stdout, _, err = r.runner.Run("git", "log", currentTag+"..HEAD", "--format=%B%x00")
+	since, err := versioning.CommitsSince(r.runner, currentTag)
 	if err != nil {
-		return versioning.Result{}, fmt.Errorf("reading git log: %w", err)
+		return versioning.Result{}, err
 	}
-
-	commits := parseCommits(stdout)
-	if len(commits) == 0 {
+	if since.Total == 0 {
 		return versioning.Result{}, versioning.NothingToReleasef("no commits since %s — create at least one commit before running heraut release", currentTag)
 	}
+	if err := since.AllRevertedError(currentTag); err != nil {
+		return versioning.Result{}, err
+	}
+	commits := since.Messages
 
 	bump := r.bumpAfterHold(currentVersion, commits)
 	if bump == versioning.BumpNone {
@@ -209,19 +210,8 @@ func parseTags(stdout string) []string {
 	return port.TagNames(stdout)
 }
 
-func parseCommits(stdout string) []string {
-	var commits []string
-	for _, chunk := range strings.Split(stdout, "\x00") {
-		chunk = strings.TrimSpace(chunk)
-		if chunk != "" {
-			commits = append(commits, chunk)
-		}
-	}
-	return commits
-}
-
 // noReleasableCommitsError reports that commits exist since currentTag but every one of them was
-// excluded from the bump (T261) — distinct from "no commits at all" (parseCommits/BumpAuto's own
+// excluded from the bump (T261) — distinct from "no commits at all" (BumpAuto's own
 // empty-commits check). Lists each excluded commit's subject line so the user can see why.
 func noReleasableCommitsError(currentTag string, commits []string) error {
 	lines := make([]string, len(commits))

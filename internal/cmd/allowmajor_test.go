@@ -41,7 +41,7 @@ func fakeGitBreakingSinceV068(t *testing.T) {
 	exectest.FakeBin(t, "git", `#!/bin/sh
 case "$*" in
   "tag -l v* --sort=-version:refname") echo "v0.68.0" ;;
-  "log v0.68.0..HEAD --format=%B"*) printf "feat!: break the api\x00" ;;
+  "log v0.68.0..HEAD --format=%H%x01%B%x00") printf "0000000000000000000000000000000000000001\001feat!: break the api\000" ;;
   *) exit 1 ;;
 esac
 `)

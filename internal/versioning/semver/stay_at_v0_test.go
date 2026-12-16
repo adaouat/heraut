@@ -2,6 +2,7 @@ package semver_test
 
 import (
 	"fmt"
+	"github.com/adaouat/heraut/internal/testutil"
 	"strings"
 	"testing"
 
@@ -28,7 +29,11 @@ func resolveStay(t *testing.T, cfg *config.Config, tag string, allowMajor bool, 
 	t.Helper()
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse(tag+"\n", "", nil)
-	mr.QueueResponse(strings.Join(commits, "\x00")+"\x00", "", nil)
+	var log strings.Builder
+	for _, c := range commits {
+		log.WriteString(testutil.GitLogRecord(c))
+	}
+	mr.QueueResponse(log.String(), "", nil)
 	r := semver.New(mr, cfg)
 	r.SetAllowMajor(allowMajor)
 	res, err := r.Resolve()
@@ -167,9 +172,9 @@ func TestResolve_StayAtV0_WarningCapsListedCommits(t *testing.T) {
 func TestResolve_StayAtV0_WarningsResetBetweenCalls(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v0.68.0\n", "", nil)
-	mr.QueueResponse("feat!: break\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: break\x00", "", nil)
 	mr.QueueResponse("v0.68.0\n", "", nil)
-	mr.QueueResponse("fix: small\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: small\x00", "", nil)
 	r := semver.New(mr, stayAtV0Cfg())
 
 	_, err := r.Resolve()
@@ -184,9 +189,9 @@ func TestResolve_StayAtV0_WarningsResetBetweenCalls(t *testing.T) {
 func TestResolve_StayAtV0_WouldBeVersionsStaysParallelToWarningsAndResets(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v0.68.0\n", "", nil)
-	mr.QueueResponse("feat!: break\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: break\x00", "", nil)
 	mr.QueueResponse("v0.68.0\n", "", nil)
-	mr.QueueResponse("fix: small\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: small\x00", "", nil)
 	r := semver.New(mr, stayAtV0Cfg())
 
 	_, err := r.Resolve()

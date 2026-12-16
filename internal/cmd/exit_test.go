@@ -71,7 +71,7 @@ versioning:
 	exectest.FakeBin(t, "git", `#!/bin/sh
 case "$*" in
   "tag -l v* --sort=-version:refname") echo "v1.0.0" ;;
-  "log v1.0.0..HEAD --format=%B"*) echo "" ;;
+  "log v1.0.0..HEAD --format=%H%x01%B%x00") echo "" ;;
   *) exit 1 ;;
 esac
 `)

@@ -75,7 +75,7 @@ versioning:
 	exectest.FakeBin(t, "git", `#!/bin/sh
 case "$*" in
   "tag -l v* --sort=-version:refname") echo "v1.2.3" ;;
-  "log v1.2.3..HEAD --format=%B"*) printf "feat: add thing\x00" ;;
+  "log v1.2.3..HEAD --format=%H%x01%B%x00") printf "0000000000000000000000000000000000000001\001feat: add thing\000" ;;
   *) exit 1 ;;
 esac
 `)
@@ -137,7 +137,7 @@ environments:
 	exectest.FakeBin(t, "git", `#!/bin/sh
 case "$*" in
   "tag -l dev/* --sort=-version:refname") echo "dev/1.0.0" ;;
-  "log dev/1.0.0..HEAD --format=%B"*) printf "fix: patch\x00" ;;
+  "log dev/1.0.0..HEAD --format=%H%x01%B%x00") printf "0000000000000000000000000000000000000001\001fix: patch\000" ;;
   *) exit 1 ;;
 esac
 `)
@@ -183,7 +183,7 @@ environments:
 case "$*" in
   "rev-parse --abbrev-ref HEAD") echo "feature/x" ;;
   "tag -l prod/* --sort=-version:refname") echo "prod/1.0.0" ;;
-  "log prod/1.0.0..HEAD --format=%B"*) printf "fix: patch\x00" ;;
+  "log prod/1.0.0..HEAD --format=%H%x01%B%x00") printf "0000000000000000000000000000000000000001\001fix: patch\000" ;;
   *) exit 1 ;;
 esac
 `)
@@ -492,7 +492,7 @@ versioning:
 	exectest.FakeBin(t, "git", `#!/bin/sh
 case "$*" in
   "tag -l v* --sort=-version:refname") echo "v0.4.0" ;;
-  "log v0.4.0..HEAD --format=%B"*) printf "feat!: break\x00" ;;
+  "log v0.4.0..HEAD --format=%H%x01%B%x00") printf "0000000000000000000000000000000000000001\001feat!: break\000" ;;
   *) exit 1 ;;
 esac
 `)

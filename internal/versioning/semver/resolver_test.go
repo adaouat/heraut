@@ -83,7 +83,7 @@ func TestResolve_BumpMinor(t *testing.T) {
 	// git tag -l returns current tags
 	mr.QueueResponse("v1.2.3\nv1.2.2\nv1.0.0\n", "", nil)
 	// git log returns commits (null-byte separated full messages)
-	mr.QueueResponse("feat: add new feature\x00fix: a small fix\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat: add new feature\x000000000000000000000000000000000000000002\x01fix: a small fix\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{
@@ -102,13 +102,13 @@ func TestResolve_BumpMinor(t *testing.T) {
 	assert.Equal(t, versioning.BumpMinor, result.Bump)
 
 	require.Len(t, mr.Calls, 2)
-	assert.Equal(t, []string{"log", "v1.2.3..HEAD", "--format=%B%x00"}, mr.Calls[1].Args)
+	assert.Equal(t, []string{"log", "v1.2.3..HEAD", "--format=%H%x01%B%x00"}, mr.Calls[1].Args)
 }
 
 func TestResolve_BumpMajor_Breaking(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v2.0.0\n", "", nil)
-	mr.QueueResponse("feat!: breaking change\x00feat: add feature\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01feat!: breaking change\x000000000000000000000000000000000000000002\x01feat: add feature\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{Strategy: "semver", TagPrefix: strPtr("v")},
@@ -125,7 +125,7 @@ func TestResolve_BumpMajor_Breaking(t *testing.T) {
 func TestResolve_BumpPatch_FixOnly(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v1.0.0\n", "", nil)
-	mr.QueueResponse("fix: correct typo\x00chore: update deps\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: correct typo\x000000000000000000000000000000000000000002\x01chore: update deps\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{Strategy: "semver", TagPrefix: strPtr("v")},
@@ -142,7 +142,7 @@ func TestResolve_BumpPatch_FixOnly(t *testing.T) {
 func TestResolve_BumpPatch_FallbackChoreOnly(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v1.5.0\n", "", nil)
-	mr.QueueResponse("chore: update deps\x00docs: improve readme\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01chore: update deps\x000000000000000000000000000000000000000002\x01docs: improve readme\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{Strategy: "semver", TagPrefix: strPtr("v")},
@@ -177,7 +177,7 @@ func TestResolve_NoCommitsSinceTag_Error(t *testing.T) {
 func TestResolve_AllCommitsExcluded_Error(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v0.62.0\n", "", nil)
-	mr.QueueResponse("chore: bump deps\x00docs: fix typo\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01chore: bump deps\x000000000000000000000000000000000000000002\x01docs: fix typo\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{
@@ -223,7 +223,7 @@ func TestResolve_BreakingChange_Footer(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v1.0.0\n", "", nil)
 	// Full commit body with BREAKING CHANGE footer, null-byte separated
-	mr.QueueResponse("fix: something\n\nBREAKING CHANGE: removed API\n\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: something\n\nBREAKING CHANGE: removed API\n\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{Strategy: "semver", TagPrefix: strPtr("v")},
@@ -241,7 +241,7 @@ func TestResolve_Minor_Before_Patch_Priority(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v0.5.0\n", "", nil)
 	// mix of fix and feat — feat wins → minor
-	mr.QueueResponse("fix: a bug\x00feat: new thing\x00fix: another bug\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: a bug\x000000000000000000000000000000000000000002\x01feat: new thing\x000000000000000000000000000000000000000003\x01fix: another bug\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{Strategy: "semver", TagPrefix: strPtr("v")},
@@ -262,7 +262,7 @@ func TestResolve_Minor_Before_Patch_Priority(t *testing.T) {
 func TestResolve_SkipsPreReleaseTag(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v1.3.0-rc.1\nv1.2.3\n", "", nil)
-	mr.QueueResponse("fix: a small fix\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: a small fix\x00", "", nil)
 
 	cfg := &config.Config{
 		Versioning: config.Versioning{Strategy: "semver", TagPrefix: strPtr("v")},
@@ -278,7 +278,7 @@ func TestResolve_SkipsPreReleaseTag(t *testing.T) {
 	assert.Equal(t, versioning.BumpPatch, result.Bump)
 
 	require.Len(t, mr.Calls, 2)
-	assert.Equal(t, []string{"log", "v1.2.3..HEAD", "--format=%B%x00"}, mr.Calls[1].Args)
+	assert.Equal(t, []string{"log", "v1.2.3..HEAD", "--format=%H%x01%B%x00"}, mr.Calls[1].Args)
 }
 
 // When every tag is a pre-release (none parse as bare MAJOR.MINOR.PATCH),
@@ -533,7 +533,7 @@ func TestResolve_GitLogError(t *testing.T) {
 func TestResolve_OrdersTagsBySemverPrecedence(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v1.2.3\nv1.10.0\nv1.9.0\n", "", nil) // deliberately out of order
-	mr.QueueResponse("fix: a small fix\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: a small fix\x00", "", nil)
 
 	cfg := &config.Config{Versioning: config.Versioning{Strategy: "semver", TagPrefix: strPtr("v")}}
 	result, err := semver.New(mr, cfg).Resolve()
@@ -542,7 +542,7 @@ func TestResolve_OrdersTagsBySemverPrecedence(t *testing.T) {
 	assert.Equal(t, "v1.10.0", result.CurrentTag)
 	assert.Equal(t, "1.10.1", result.Version)
 	require.Len(t, mr.Calls, 2)
-	assert.Equal(t, []string{"log", "v1.10.0..HEAD", "--format=%B%x00"}, mr.Calls[1].Args)
+	assert.Equal(t, []string{"log", "v1.10.0..HEAD", "--format=%H%x01%B%x00"}, mr.Calls[1].Args)
 }
 
 // A tag carrying only build metadata is the release of its core (SemVer §10): it must be the
@@ -550,7 +550,7 @@ func TestResolve_OrdersTagsBySemverPrecedence(t *testing.T) {
 func TestResolve_BuildMetadataTagIsARelease(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v1.4.0+158404\nv1.3.0\n", "", nil)
-	mr.QueueResponse("fix: a small fix\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: a small fix\x00", "", nil)
 
 	cfg := &config.Config{Versioning: config.Versioning{Strategy: "semver", TagPrefix: strPtr("v")}}
 	result, err := semver.New(mr, cfg).Resolve()
@@ -558,7 +558,7 @@ func TestResolve_BuildMetadataTagIsARelease(t *testing.T) {
 
 	assert.Equal(t, "v1.4.0+158404", result.CurrentTag)
 	assert.Equal(t, "1.4.1", result.Version)
-	assert.Equal(t, []string{"log", "v1.4.0+158404..HEAD", "--format=%B%x00"}, mr.Calls[1].Args)
+	assert.Equal(t, []string{"log", "v1.4.0+158404..HEAD", "--format=%H%x01%B%x00"}, mr.Calls[1].Args)
 }
 
 // Tags that are not valid SemVer (leading zeros, four components) are ignored, like pre-releases.
@@ -566,7 +566,7 @@ func TestResolve_BuildMetadataTagIsARelease(t *testing.T) {
 func TestResolve_SkipsInvalidSemverTag(t *testing.T) {
 	mr := exectest.NewMockRunner()
 	mr.QueueResponse("v2.0.0.1\nv1.02.0\nv1.2.3\n", "", nil)
-	mr.QueueResponse("fix: a small fix\x00", "", nil)
+	mr.QueueResponse("0000000000000000000000000000000000000001\x01fix: a small fix\x00", "", nil)
 
 	cfg := &config.Config{Versioning: config.Versioning{Strategy: "semver", TagPrefix: strPtr("v")}}
 	result, err := semver.New(mr, cfg).Resolve()
