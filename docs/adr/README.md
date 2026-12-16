@@ -88,3 +88,4 @@ trade-offs were accepted.
 | [0081](0081-force-means-release-from-here.md) | `--force` means "release from here" (amends 0007) | Accepted |
 | [0082](0082-nothing-to-release-exit-code.md) | "Nothing to release" exits 5 | Accepted |
 | [0083](0083-atomic-release-push.md) | The release commit and its tag go in one atomic push | Accepted |
+| [0084](0084-a-revert-cancels-the-commit-it-reverts.md) | A revert and the commit it reverts cancel out within one release | Proposed |
