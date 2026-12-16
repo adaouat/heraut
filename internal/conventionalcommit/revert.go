@@ -56,7 +56,8 @@ func inspectRevert(text string) revertInfo {
 	return info
 }
 
-// PairReverts matches every revert in commits (oldest first) with the earlier commit it undoes.
+// PairReverts matches every revert in commits (oldest first) with the commit it undoes. A hash
+// names its commit wherever it is listed; only the subject link needs the target to come earlier.
 // Reverts resolve from the newest back, and a commit already in a pair is never paired again.
 // The pairs come in discovery order, newest revert first.
 func PairReverts(commits []Message) []Pair {
@@ -86,8 +87,8 @@ func resolveRevertTarget(commits []Message, infos []revertInfo, paired []bool, i
 		return -1
 	}
 	if h := infos[i].bodyHash; h != "" {
-		for j := 0; j < i; j++ {
-			if commits[j].Hash == h && !paired[j] {
+		for j := range commits {
+			if j != i && commits[j].Hash == h && !paired[j] {
 				return j
 			}
 		}
@@ -125,7 +126,7 @@ func refsTarget(commits []Message, paired []bool, i int, footers []Footer) int {
 					match, count = j, count+1
 				}
 			}
-			if count == 1 && match < i && !paired[match] {
+			if count == 1 && !paired[match] {
 				return match
 			}
 		}

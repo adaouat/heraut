@@ -166,6 +166,22 @@ func TestPairReverts(t *testing.T) {
 			want: []conventionalcommit.Pair{pair(h('a'), h('b'), false)},
 		},
 		{
+			name: "body line pairs a revert listed before its target",
+			commits: []conventionalcommit.Message{
+				msg(h('b'), "Revert \"feat: x\"\n\nThis reverts commit "+h('a')+"."),
+				msg(h('a'), "feat: x"),
+			},
+			want: []conventionalcommit.Pair{pair(h('a'), h('b'), false)},
+		},
+		{
+			name: "Refs pairs a revert listed before its target",
+			commits: []conventionalcommit.Message{
+				msg(h('b'), "revert: feat: x\n\nRefs: "+h('a')[:7]),
+				msg(h('a'), "feat: x"),
+			},
+			want: []conventionalcommit.Pair{pair(h('a'), h('b'), false)},
+		},
+		{
 			name: "sha256 hash",
 			commits: []conventionalcommit.Message{
 				msg(h64('a'), "feat: x"),
