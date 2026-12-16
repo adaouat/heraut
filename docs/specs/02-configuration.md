@@ -802,7 +802,12 @@ type; the `, reversing` form of a merge revert is a revert but pairs with nothin
 is `revert`. The reverted commit is found, first match wins, by that body line's full hash; then by a
 `Refs:` footer value of 7 to 64 hex characters that prefixes exactly one other commit in the release
 (only on a `revert` commit); then by the revert's description equalling, byte for byte, the subject of
-an earlier commit (the nearest). Reverts resolve newest first and a commit is paired once. Pairing
+an earlier commit (the nearest). The two hash links pair wherever the commit sits in the log; a link
+that does not resolve inside the release is skipped and the next is tried, so a revert whose body
+line names a commit outside the release can still pair through `Refs:` or its subject, and a revert
+whose links all point outside stays under Revert. Reverts resolve newest first and a commit is
+paired once, so with two reverts of the same commit the newest marks it and the older one stays
+under Revert. Pairing
 ignores `commits.types`, so it holds when `revert` is removed. The pair contributes nothing to the
 bump; the reverted commit renders in its own section marked `[**reverted**]` with the `commit.revert`
 block (Spec 05), and the revert's own line is not rendered.

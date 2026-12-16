@@ -72,16 +72,25 @@ revert; the revert is not rendered on its own line.**
   commits of type `revert`, so a `fix` with `Refs: <sha>` pairs with nothing.
 - **How the reverted commit is found**, the first link that resolves wins:
   1. git's body line `This reverts commit <sha>.`, a full hash.
-  2. a `Refs:` footer value of 7 to 40 hex characters that is the prefix of exactly one commit in
+  2. a `Refs:` footer value of 7 to 64 hex characters (SHA-1 and SHA-256 alike) that is the prefix of exactly one commit in
      the release. Ticket refs such as `Refs: #12` are not hashes and are ignored.
   3. the revert's description equals, byte for byte, the subject of an earlier commit in the
      release. The nearest such commit is chosen.
+
+  The two hash links (1 and 2) name their commit exactly, so they pair wherever the commit sits in
+  the log; only the subject link needs the target to come earlier. A link that does not resolve
+  inside the release is skipped and the next one is tried: when git's body line names a commit
+  outside the release, the `Refs:` and subject links still apply, so a cherry-picked revert can pair
+  with an in-range commit of the same subject. A revert whose links all point outside stays under
+  Revert.
 - **Any type can be reverted**: `feat`, `fix`, a breaking change, a commit that is not conventional
   at all (git's body line pairs `Revert "Update readme"`, which the parser refuses as a subject).
 - **Same release only.** The reverted commit must be among the release's commits. A revert of a
-  commit from an earlier release is not paired, and renders under Revert as today.
+  commit from an earlier release is not paired, and renders under Revert as today (see the links
+  above for what happens when only the first link points outside).
 - **Newest first.** Reverts are resolved from the newest commit back, and a link to a commit already
-  paired is ignored, so a second revert of the same commit renders under Revert as today. For A,
+  paired is ignored, so with two reverts of the same commit the newest marks it and the older one stays under Revert
+  as today. For A,
   `Revert A`, `Reapply A`, the reapply pairs with the revert: A shipped and renders unmarked, and the
   revert and the reapply are not rendered. A pair whose reverted commit is itself a revert is never
   rendered. When a chain ends with a revert, A is marked as reverted by the revert that first undid

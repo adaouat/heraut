@@ -4751,18 +4751,20 @@ Done 2026-12-16, on `feat/drop-reverted-pairs` (not pushed). Decisions in ADR-00
 - **Pairing.** One pure function in `internal/conventionalcommit` (`revert.go`) takes the release's
   commits (hash, message) and returns the pairs: git's `This reverts commit <sha>` line, then a
   `Refs:` hash prefix (type `revert` only), then the subject; newest first, each commit paired once.
-  Merge reverts and reverts of earlier releases pair with nothing. Deviation from the ADR's wording:
-  a chain that ends with a revert marks the original with the first revert, and the later reapply and
-  revert pair with each other.
+  Merge reverts and reverts of earlier releases pair with nothing. A chain that ends with a revert
+  marks the original with the first revert, and the later reapply and revert pair with each other
+  (the accepted ADR says so). The two hash links pair regardless of log order.
 - **Bump.** `internal/versioning` reads `%H%x01%B%x00` through one helper, drops paired commits before
   `DetermineBump`, and exits 5 with the pair list when nothing else is left. CalVer's "no commits
   since" check now reads that log too (error wording "reading git log"); `testutil.GitLogRecord` is
-  the helper for the tests.
+  the helper for the tests. Merge and fixup commits no longer hide the all-reverted exit-5 message
+  (found in the whole-branch review).
 - **Rendering.** The native generator marks the reverted commit (`[**reverted**]` before
   `[**breaking**]`), appends the new `commit.revert` block through `.RevertedBy`, and drops the
   revert's own line. `heraut notes` gets the marker only (its line has no hash). No `--verbose` line
   (deviation: the marked lines and the exit-5 message already name each pair).
-- **Tests first.** Pairing table tests, resolver tests per strategy, generator and template tests, and
+- **Tests.** Pairing table tests were written first; the version-resolver tests were added alongside
+  the wiring (checked by a mutation run), not red-first. Also resolver tests per strategy, generator and template tests, and
   `e2e/revert_pairs_test.go` (git revert, the skill form, a pair alone, a revert of an earlier
   release, CalVer).
 - **Docs.** Specs 01, 02, 04 and 05; the changelog-content, template-customization and
