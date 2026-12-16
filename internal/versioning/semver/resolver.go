@@ -211,8 +211,8 @@ func parseTags(stdout string) []string {
 }
 
 // noReleasableCommitsError reports that commits exist since currentTag but every one of them was
-// excluded from the bump (T261) — distinct from "no commits at all" (BumpAuto's own
-// empty-commits check). Lists each excluded commit's subject line so the user can see why.
+// excluded from the bump — distinct from "no commits at all" (the Total == 0 check
+// before it). Lists each excluded commit's subject line so the user can see why.
 func noReleasableCommitsError(currentTag string, commits []string) error {
 	lines := make([]string, len(commits))
 	for i, c := range commits {

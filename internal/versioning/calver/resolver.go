@@ -55,7 +55,7 @@ func (r *Resolver) Resolve() (versioning.Result, error) {
 	if currentTag != "" {
 		since, err := versioning.CommitsSince(r.runner, currentTag)
 		if err != nil {
-			return versioning.Result{}, err
+			return versioning.Result{}, fmt.Errorf("reading commits since %s: %w", currentTag, err)
 		}
 		if since.Total == 0 {
 			return versioning.Result{}, versioning.NothingToReleasef("no commits since %s — create at least one commit before running heraut release", currentTag)

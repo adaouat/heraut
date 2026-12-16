@@ -402,6 +402,19 @@ func TestResolve_GitTagError(t *testing.T) {
 	assert.Contains(t, err.Error(), "listing git tags")
 }
 
+func TestResolve_GitLogError_NamesTheTag(t *testing.T) {
+	mr := exectest.NewMockRunner()
+	mr.QueueResponse("2026.05.1\n", "", nil)
+	mr.QueueResponse("", "fatal: bad revision", fmt.Errorf("exit 128"))
+
+	cfg := &config.Config{Versioning: config.Versioning{Strategy: "calver", Format: "YYYY.MM.PATCH"}}
+
+	r := calver.New(mr, cfg, fixedNow(2026, time.May, 24))
+	_, err := r.Resolve()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "reading commits since 2026.05.1")
+}
+
 // BumpFromDate is used by the perenv calculator interface.
 func TestBumpFromDate_NoTags_FirstRelease(t *testing.T) {
 	mr := exectest.NewMockRunner()
