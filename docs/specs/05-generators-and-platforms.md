@@ -71,7 +71,7 @@ in `order`; the defaults are Features, Bug Fixes, Security, Refactor, Documentat
 Testing and Miscellaneous Tasks. A type without a `render` label, an unconfigured type and a
 non-conventional message all join `💼 Other`; `revert` commits get `◀️ Revert` unless `revert` is a
 configured type. A `git revert` subject is grouped as the commit it parses to (Spec 02 § `commits.types`):
-`Revert "feat: x"` under Revert, `Reapply "feat: x"` under Features. Commits matching `rendering.excludes`, merge commits and `fixup!`/`squash!` commits are
+`Revert "feat: x"` under Revert, `Reapply "feat: x"` under Features. A commit reverted in the same release (Spec 02 § `commits.types`) stays in its section, marked `[**reverted**]` and followed by the `commit.revert` block; the revert's own line is not rendered. A revert of a commit from an earlier release renders under Revert as before. Commits matching `rendering.excludes`, merge commits and `fixup!`/`squash!` commits are
 dropped.
 
 ### User-customizable templates (ADR-0037, ADR-0048)
@@ -102,7 +102,7 @@ changelog:
 **Overridable blocks:** the document-level trio `title`, `subtitle`, `footer` (no nesting); the
 release-cadence blocks nested under `release:` — `release.section`, `release.group`,
 `release.contributors`, `release.stats`, `release.footer`; the commit-cadence blocks nested
-under `commit:` — `commit.message`, `commit.ticket`, `commit.contributor`; and the roots
+under `commit:` — `commit.message`, `commit.ticket`, `commit.revert`, `commit.contributor`; and the roots
 `changelog` / `release_notes` (ADR-0059 — release/commit-cadence blocks are namespaced in YAML,
 flattening to the dotted names above; the document-level trio and the two roots have no
 release/commit-scoped counterpart to disambiguate from, so they stay flat).
@@ -115,7 +115,7 @@ defaults to empty. The changelog renders a one-line commit; the release-notes ro
 shared `commit.message` block with indented body/footers.
 `commit.ticket` renders one matched ticket link (`commits.tickets`) within a commit line —
 `commit.message` calls it once per match, so overriding just `commit.ticket` customizes ticket
-rendering without restating the whole commit-line template. Any other key under
+rendering without restating the whole commit-line template. `commit.revert` renders, against the revert commit, the note a reverted commit's line ends with; its default is `(reverted in <hash, linked when known>[ by @author][ in <PR ref>])`. `commit.message` puts `[**reverted**] ` before `[**breaking**] ` when `.RevertedBy` is set. `heraut notes`' own commit line carries the marker only, no block. `--format text` prints the marker as `[reverted]`. Any other key under
 `rendering.templates` — including any pre-ADR-0059 flat name (`release_header`, `group`,
 `commit`, `ticket`, `contributor`, `contributors`, `stats`, `release_footer`) — is a
 **config error** (a misspelled block would otherwise be silently ignored); `schema.json`
@@ -129,7 +129,7 @@ enumerates the same set for editor autocompletion.
 contributors/stats headings); a `Group` exposes `.Name` `.Commits` `.HeadingPrefix`; a
 `Commit` exposes `.Type` `.Scope` `.Breaking` `.Description` `.Subject` (the raw commit
 subject line, distinct from `.Description`) `.Body` `.Hash` `.ShortHash`
-`.CommitURL` `.Date` `.Author` `.PR` `.Tickets` `.Footers`; each entry of `.Tickets` (what the
+`.CommitURL` `.Date` `.Author` `.PR` `.Tickets` `.Footers` `.RevertedBy` (the revert commit, with the same fields, or nil; ADR-0084); each entry of `.Tickets` (what the
 `commit.ticket` block receives) exposes `.Text` (the matched ticket text) `.Href` (the resolved
 URL); each entry of `.Footers` exposes `.Token` `.Value` (as parsed) and `.Line` — the trailer's
 fully-resolved display line, with any matching `rendering.templates.commit.trailers` rule already

@@ -72,6 +72,8 @@ message names both environments, the candidate tag and the tags in the way.
 - No commit since the last release tag: `no commits since v1.4.0`.
 - Commits since then, none of which releases (`Update readme`, or types `versioning.bump.overrides`
   sets to `none`): `no releasable commits since v1.4.0`, with the list.
+- Commits since then that are all reverted in the same release: `no releasable commits since v1.4.0: every commit since then is reverted in the same release`, with one line per pair. The next
+  release's changelog shows them marked as reverted.
 - `heraut version current` before the first release: `no tags found`.
 
 Nothing went wrong, but nothing was released either. A job that runs `heraut release` on every push

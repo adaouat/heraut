@@ -796,6 +796,17 @@ and `Reapply "<header>"` (git ≥ 2.43, the revert of a revert) is the reapplied
 wrapped header must itself be valid, nesting included; a `Revert` subject is refused once `revert`
 leaves the allow-list ([ADR-0075 § second addendum](../adr/0075-security-is-a-built-in-commit-type.md#addendum-2026-12-07-the-subjects-git-revert-writes)).
 
+Within one release, a revert is paired with the commit it undoes ([ADR-0084](../adr/0084-a-reverted-commit-is-marked-and-does-not-bump.md)).
+A commit is a revert when its body has a line starting `This reverts commit <sha>` (git's form, any
+type; the `, reversing` form of a merge revert is a revert but pairs with nothing) or its parsed type
+is `revert`. The reverted commit is found, first match wins, by that body line's full hash; then by a
+`Refs:` footer value of 7 to 64 hex characters that prefixes exactly one other commit in the release
+(only on a `revert` commit); then by the revert's description equalling, byte for byte, the subject of
+an earlier commit (the nearest). Reverts resolve newest first and a commit is paired once. Pairing
+ignores `commits.types`, so it holds when `revert` is removed. The pair contributes nothing to the
+bump; the reverted commit renders in its own section marked `[**reverted**]` with the `commit.revert`
+block (Spec 05), and the revert's own line is not rendered.
+
 ### `commits.scopes` / `commits.scopes_restricted`
 
 Each scope is an object — `name` (required), plus an optional `description` (shown beside the

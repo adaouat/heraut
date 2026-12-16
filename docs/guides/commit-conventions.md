@@ -59,7 +59,10 @@ $ heraut commit verify 'Revert "feat(search): add filters"'
   description: feat(search): add filters
 ```
 
-The revert counts as a `revert` commit: a patch release, in the Revert section of the changelog.
+The revert counts as a `revert` commit: a patch release, in the Revert section of the changelog. When
+the commit it undoes is in the same release, the two cancel out instead: the changelog keeps the
+original, marked as reverted, and neither commit raises the version
+([what the changelog shows](../concepts/changelog-content.md#a-commit-reverted-in-the-same-release)).
 Reverting that revert writes `Reapply "feat(search): add filters"`, which counts as the `feat` it
 brings back. A revert of a commit that wasn't conventional, such as `Revert "update readme"`, is still
 refused. To write the message yourself, run `git revert --no-commit <commit>`, then

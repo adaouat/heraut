@@ -52,7 +52,7 @@ The release's bump is the **highest** level contributed by any commit. If nothin
 contributes — every commit resolved to `none`, or none were conventional commits an
 override matched — the release has no bump, which is an error (see below), not a silent
 patch. `Reapply "<header>"`, the subject git writes for the revert of a revert, bumps as the
-header it wraps (Spec 02 § `commits.types`). The `!` must sit immediately before the colon in the subject's type/scope prefix —
+header it wraps (Spec 02 § `commits.types`). A commit paired with its revert in the same release (Spec 02 § `commits.types`, [ADR-0084](../adr/0084-a-reverted-commit-is-marked-and-does-not-bump.md)) and that revert contribute nothing: a reverted `feat` no longer makes the release a minor one. Every resolver reads the release's commits with their hashes through one helper, and CalVer counts the same log. When every commit since the last tag is part of such a pair, the release exits 5 with `no releasable commits since <ref>: every commit since then is reverted in the same release`, then one line per pair, `  - <reverted subject> (<7-char hash>), reverted by <7-char hash>`. The `!` must sit immediately before the colon in the subject's type/scope prefix —
 a bare `!:` inside the description does not trigger a major bump. `BREAKING-CHANGE:` is
 treated as a synonym of `BREAKING CHANGE:`, per Conventional Commits 1.0.0. Either form
 must begin its own paragraph to count as a footer — either the message's first line, or

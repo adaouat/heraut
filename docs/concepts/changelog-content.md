@@ -45,6 +45,36 @@ Each commit goes to the section of its type:
 | `revert`, and the `Revert "…"` commits `git revert` writes | ◀️ Revert |
 | `build`, other types, messages that aren't conventional commits | 💼 Other |
 
+### A commit reverted in the same release
+
+When a commit and its revert land in the same release, the commit stays in its section, marked as
+reverted, and the revert's own line is left out. Readers who look for the feature find it, and see
+that it did not ship. For `feat: add flowers` followed by `git revert` and `fix: water the plants`,
+the changelog reads:
+
+```markdown
+### 🚀 Features
+
+- [**reverted**] Add flowers - 744aa32 (reverted in e9d3367)
+
+### 🐛 Bug Fixes
+
+- Water the plants - fea77ec
+```
+
+With a forge, the hashes link to the commits, and the line names the author and pull request of the
+revert. The pair also leaves the version alone: a reverted `feat` no longer makes the release a minor
+one. If every commit since the last tag is such a pair, there is nothing to release and `heraut
+release` exits 5 ([exit codes](../reference/exit-codes.md#5-nothing-to-release)).
+
+Only reverts inside the release are paired. A revert of a commit from an earlier release stays in the
+Revert section. So does a revert heraut can't match to a commit: a merge revert (`git revert -m`), or a
+hand-written one whose subject differs from the original. To match one by hand, end its message with a
+`Refs: <commit>` footer naming the commit it reverts.
+
+`heraut notes` marks the line the same way, without the hashes. To show the revert differently, or to
+leave reverted commits out, see [Template customization](../guides/template-customization.md).
+
 Some commits never appear:
 
 - release commits (`chore(release): …`) and dependency updates (`chore(deps): …`, `chore(deps-dev): …`),

@@ -57,6 +57,7 @@ once per commit under `commit:`; the document-level ones stay at the top.
 | `release.group` | `Group` | One commit-type group's heading | `{{ .HeadingPrefix }} {{ .Name }}` (e.g. `### 🚀 Features`) |
 | `commit.message` | `Commit` | One commit's line — description, scope, breaking marker, hash link, `by @author`, PR/MR ref, ticket links | See [built-in `commit.message`](#worked-examples) below |
 | `commit.ticket` | `Link` (one `.Tickets` entry) | One matched ticket reference *within* a commit line | `([TICKET](url))` |
+| `commit.revert` | `Commit` (the revert) | The note a reverted commit's line ends with | `(reverted in [def5678](url) by @user in [#15](url))` |
 | `commit.contributor` | `Contributor` | One "New Contributors" entry | `* @user made their first contribution in [#42](url)` |
 | `release.contributors` | the release (`.`) | The whole "New Contributors ❤️" section (release notes only) | Heading + a loop over `commit.contributor` |
 | `release.stats` | the release (`.`) | The Commit Statistics block (release notes only) | Commit/conventional counts, timespan, linked tickets |
@@ -87,6 +88,15 @@ before it. The separator is not part of the block's own text and can't be overri
 **`commit.ticket` is a nested block.** `commit.message` calls `{{ template "commit.ticket" . }}`
 once per matched `commits.tickets` pattern. Override just `commit.ticket` to restyle ticket links
 (e.g. add an emoji) without restating the entire commit-line template.
+
+**Reverted commits.** When a commit and its revert are in the same release, the reverted commit's line
+gets a `[**reverted**]` marker before the description and ends with the `commit.revert` block, which
+receives the revert. The revert's own line is not rendered. Inside `commit.message`, `.RevertedBy` is
+the revert commit (it has the same fields as any commit: `.ShortHash`, `.CommitURL`, `.Author`, `.PR`),
+or nil. A project that overrides `commit.message` gets neither the marker nor the note until its
+template uses `.RevertedBy`. To leave reverted commits out of the notes, wrap the override:
+`{{ if not .RevertedBy }}- {{ .Description }}{{ end }}`. The section heading stays when all its commits
+are left out. Override `commit.revert` alone to reword the note.
 
 **Two commit renderings, one block.** The changelog renders a one-line `commit.message`. The
 release-notes root renders that *same* `commit.message` block, then — only when the commit has a
@@ -289,7 +299,8 @@ to root them on. Write `{{ .Version }}`, not `{{ .Heraut.Version }}`, inside a `
 **`Commit`**
 `.Type` `.Scope` `.Breaking` `.Description` (cleaned, upper-cased subject) `.Subject` (raw
 commit subject line) `.Body` `.Hash` `.ShortHash` `.CommitURL` `.Date` `.Author` `.PR`
-(nil when no associated PR/MR) `.Tickets []Link` `.Footers []Footer`
+(nil when no associated PR/MR) `.Tickets []Link` `.Footers []Footer` `.RevertedBy` (the revert
+commit when this commit was reverted in the same release, else nil; same fields as `Commit`)
 
 **`Author`**
 `.Name` `.Email` `.Username` (platform handle; empty offline or when unresolvable)
@@ -366,7 +377,7 @@ actionable error naming the offending block key or file path.
 **Built-in `commit.message` block, for reference** (what you're overriding):
 
 ```gotemplate
-- {{ if .Scope }}*({{ .Scope }})* {{ end }}{{ if .Breaking }}[**breaking**] {{ end }}{{ .Description }} - {{ if .CommitURL }}([{{ .ShortHash }}]({{ .CommitURL }})){{ else }}{{ .ShortHash }}{{ end }}{{ if .Author.Username }} by @{{ .Author.Username }}{{ end }}{{ if .PR }}{{ if .PR.Number }} in [{{ .PR.Ref }}]({{ .PR.URL }}){{ end }}{{ end }}{{ range .Tickets }} {{ template "commit.ticket" . }}{{ end }}
+- {{ if .Scope }}*({{ .Scope }})* {{ end }}{{ if .RevertedBy }}[**reverted**] {{ end }}{{ if .Breaking }}[**breaking**] {{ end }}{{ .Description }} - {{ if .CommitURL }}([{{ .ShortHash }}]({{ .CommitURL }})){{ else }}{{ .ShortHash }}{{ end }}{{ if .Author.Username }} by @{{ .Author.Username }}{{ end }}{{ if .PR }}{{ if .PR.Number }} in [{{ .PR.Ref }}]({{ .PR.URL }}){{ end }}{{ end }}{{ range .Tickets }} {{ template "commit.ticket" . }}{{ end }}{{ if .RevertedBy }} {{ template "commit.revert" .RevertedBy }}{{ end }}
 ```
 
 **Drop the hash link, keep it minimal:**
